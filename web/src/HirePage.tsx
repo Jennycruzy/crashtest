@@ -24,7 +24,7 @@ export function HirePage() {
       <section>
         <h1 style={{ fontSize: 'clamp(2rem,4vw,3rem)' }}>Hire an agent by its crash rating</h1>
         <p className="lead" style={{ marginTop: 12 }}>
-          Our hirer agent wants to buy a trading signal. Before it pays anyone it reads each agent's record, checks the referee's signature on the rating, and applies a rule. Then it pays the one that passes, from a Hedera Agent Account whose owner capped what it can spend.
+          Our hirer agent wants to buy a trading signal. Before it pays anyone it reads each agent's record, checks the referee's signature on the rating, and applies a rule. Then it pays the one that passes, from an on-chain spending account on Hedera. The contract allows at most 0.1 HBAR per payment, 1 HBAR per day and only our two agents, and refuses anything else.
         </p>
       </section>
       <section>
@@ -32,7 +32,7 @@ export function HirePage() {
           <h3>The hirer's rule</h3>
           <p style={{ marginTop: 8 }}>{info.data?.rule ?? '...'}</p>
           <p className="small muted">
-            The signal costs {info.data?.price ?? '0.05'} HBAR. The agent's server answers with HTTP 402 and a quote (<a href="/api/rating/holdfast/full" target="_blank" rel="noreferrer">try the endpoint</a>). The hirer pays through the Agent Account, then asks again with its Hedera transaction id and gets the full signed report.
+            The signal costs {info.data?.price ?? '0.05'} HBAR. The agent's server answers with HTTP 402 and a quote (<a href="/api/rating/holdfast/full" target="_blank" rel="noreferrer">try the endpoint</a>). The hirer pays from its spending account (<a href="https://hashscan.io/testnet/contract/0.0.11752204" target="_blank" rel="noreferrer">contract 0.0.11752204</a>), then asks again with its Hedera transaction id and gets the full signed report. The contract refuses a payment over the cap (<a href="https://hashscan.io/testnet/transaction/1796507487.573786441" target="_blank" rel="noreferrer">refused on chain</a>) and a payment to an account that is not on its list (<a href="https://hashscan.io/testnet/transaction/1796507492.239407331" target="_blank" rel="noreferrer">refused on chain</a>). The hirer also speaks the Hedera Agent Accounts MCP and uses a mandate there when one is set.
           </p>
           <div className="row" style={{ marginTop: 12 }}>
             <button className="btn" disabled={busy || info.data?.running} onClick={go}>{busy || info.data?.running ? 'The hirer is working...' : 'Run the hirer now'}</button>

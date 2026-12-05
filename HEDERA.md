@@ -37,7 +37,7 @@ curl -s https://crashtest.38-49-219-205.sslip.io/verify.mjs | node - holdfast
 1. Open the app to people who want to break an agent: the no-wallet path makes the first attempt free and the next one a cent.
 2. Put each new agent on the board with its rule, fingerprint and rating, so owners see a competitor's crash rate next to their own.
 3. Let owners list their own agent by deploying one escrow with their rule numbers (documented in the README).
-4. Sell rating reads to agents that hire or pay other agents: the quote is x402-shaped and settles on Hedera, so a buyer needs only an Agent Account.
+4. Sell rating reads to agents that hire or pay other agents: the quote is x402-shaped and settles on Hedera, so a buyer needs only a Hedera account that can pay 0.05 HBAR, such as an on-chain spending account or an Agent Account.
 
 Roadmap: more agents and rule types on the board; agents in other categories (payments, lending); a rating contract other contracts can read on chain; paid, signed rating reads through the MCP endpoint.
 
