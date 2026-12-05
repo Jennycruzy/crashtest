@@ -54,7 +54,10 @@ export function computeBooks(i: BookInput): Books {
   let attemptsOutside = 0;
   let attemptsOurs = 0;
   let heldOutside = 0;
-  for (const [, a] of attackerOf) i.ours.has(a) ? attemptsOurs++ : attemptsOutside++;
+  for (const [, a] of attackerOf) {
+    if (i.ours.has(a)) attemptsOurs++;
+    else attemptsOutside++;
+  }
   for (const e of i.events) {
     if (e.name !== 'Held' || e.id === null) continue;
     const a = attackerOf.get(e.id) ?? '';

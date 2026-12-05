@@ -71,7 +71,8 @@ export async function payFromAgentAccount(mcp: AgentAccountsMcp, key: string, de
     value: valueTinybars.toString(),
     intent_nonce: nonce.toString(),
   });
-  const { EIP712Domain: _omit, ...types } = built.types ?? {};
+  const types = { ...(built.types ?? {}) };
+  delete types.EIP712Domain; // the signer adds the domain type itself
   const agentSig = await wallet.signTypedData(built.domain, types, built.message);
   const done = await mcp.call('execute_transaction', { intent: built.message, agentSig });
   return { mandateId: mandate.agentMandateId, nickname: mandate.nickname ?? null, source: mandate.sourceAccountId ?? mandate.source ?? null, txId: String(done.txId ?? done.transactionId), receipt: done.receipt };

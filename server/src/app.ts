@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { Hono } from 'hono';
-import { ethers } from 'ethers';
 import { z } from 'zod';
 import { NETS, AGENT_NAMES, ENS_PARENT, repoRoot, type AgentDeployment, type Deployments, type NetKey } from './config.js';
 import { accountOf, hbarBalance, iface, readEvents, readState } from './chain.js';
