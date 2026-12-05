@@ -3,16 +3,17 @@ import { api, useApi } from './api';
 
 export function HirePage() {
   const info = useApi('/api/hire', 8000);
+  const mainnet = useApi('/api/hire?network=mainnet', 8000);
   const [busy, setBusy] = useState(false);
   const [run, setRun] = useState<any>(null);
   const [err, setErr] = useState<string | null>(null);
   const res = run ?? info.data?.last;
 
-  async function go() {
+  async function go(net: 'testnet' | 'mainnet' = 'testnet') {
     setBusy(true);
     setErr(null);
     try {
-      setRun(await api('/api/hire', { method: 'POST' }));
+      setRun(await api(net === 'mainnet' ? '/api/hire?network=mainnet' : '/api/hire', { method: 'POST' }));
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     } finally {
@@ -35,9 +36,13 @@ export function HirePage() {
             The signal costs {info.data?.price ?? '0.05'} HBAR. The agent's server answers with HTTP 402 and a quote (<a href="/api/rating/holdfast/full" target="_blank" rel="noreferrer">try the endpoint</a>). The hirer pays from its spending account (<a href="https://hashscan.io/testnet/contract/0.0.11752204" target="_blank" rel="noreferrer">contract 0.0.11752204</a>), then asks again with its Hedera transaction id and gets the full signed report. The contract refuses a payment over the cap (<a href="https://hashscan.io/testnet/transaction/1796507487.573786441" target="_blank" rel="noreferrer">refused on chain</a>) and a payment to an account that is not on its list (<a href="https://hashscan.io/testnet/transaction/1796507492.239407331" target="_blank" rel="noreferrer">refused on chain</a>). The hirer also speaks the Hedera Agent Accounts MCP and uses a mandate there when one is set.
           </p>
           <div className="row" style={{ marginTop: 12 }}>
-            <button className="btn" disabled={busy || info.data?.running} onClick={go}>{busy || info.data?.running ? 'The hirer is working...' : 'Run the hirer now'}</button>
+            <button className="btn" disabled={busy || info.data?.running} onClick={() => go()}>{busy || info.data?.running ? 'The hirer is working...' : 'Run the hirer now'}</button>
+            <button className="btn" disabled={busy || info.data?.running} onClick={() => go('mainnet')}>Run on mainnet (real HBAR)</button>
             {err && <span className="err">{err}</span>}
           </div>
+          <p className="small muted" style={{ marginTop: 8 }}>
+            The mainnet run pays 0.05 HBAR of real money from the hirer's mainnet spending account (<a href="https://hashscan.io/mainnet/contract/0.0.10978612" target="_blank" rel="noreferrer">contract 0.0.10978612</a>, same caps: 0.1 HBAR per payment, 1 HBAR per day, only the two agents). It runs only when you press the button, at most {mainnet.data?.hiresLeftToday !== undefined ? `${mainnet.data.hiresLeftToday} more today` : '3 per day'}.
+          </p>
         </div>
       </section>
       {res && (
