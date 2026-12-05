@@ -3,7 +3,7 @@
  * Read-only: no transactions. Prints PASS/FAIL with the observed values.
  *
  *   pnpm fact-check
- *   ENS_BIN=/path/to/ens pnpm fact-check      (ENS CLI; default: `ens` on PATH)
+ *   ENS_BIN=/path/to/ens pnpm fact-check      (ENS CLI; default: `ens` on PATH; the checks that need it are skipped if it is missing)
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -23,15 +23,23 @@ const tProv = new ethers.JsonRpcProvider(T_RPC, 296, { staticNetwork: true });
 const mProv = new ethers.JsonRpcProvider(M_RPC, 295, { staticNetwork: true });
 const eProv = new ethers.JsonRpcProvider(ETH_RPC, 1, { staticNetwork: true });
 
+/** A check that cannot run here (a missing tool): reported as SKIP, not as a failure. */
+class Skip extends Error {}
 let fails = 0;
+let skipped = 0;
 const rows: string[] = [];
 async function check(name: string, fn: () => Promise<string>): Promise<void> {
   try {
     const v = await fn();
     rows.push(`PASS  ${name}: ${v}`);
   } catch (e) {
-    fails++;
-    rows.push(`FAIL  ${name}: ${(e as Error).message.slice(0, 300)}`);
+    if (e instanceof Skip) {
+      skipped++;
+      rows.push(`SKIP  ${name}: ${e.message}`);
+    } else {
+      fails++;
+      rows.push(`FAIL  ${name}: ${(e as Error).message.slice(0, 300)}`);
+    }
   }
   console.log(rows[rows.length - 1]);
 }
@@ -226,7 +234,13 @@ await check('Hedera Agent Accounts MCP initialize + tools/list', async () => {
 
 // ---------------------------------------------------------------- Ethereum / ENSv2
 function ens(args: string[]): Record<string, string> {
-  const out = execFileSync(ENS_BIN, args, { encoding: 'utf8', timeout: 60_000 });
+  let out: string;
+  try {
+    out = execFileSync(ENS_BIN, args, { encoding: 'utf8', timeout: 60_000 });
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') throw new Skip(`the ENS CLI "${ENS_BIN}" is not installed: install it with \`npm install -g https://pkg.pr.new/ensdomains/ens-cli/@ensdomains/cli@main\` or set ENS_BIN to its path`);
+    throw e;
+  }
   const o: Record<string, string> = {};
   for (const l of out.split('\n')) {
     const m = /^([A-Za-z0-9_]+): "?(.*?)"?$/.exec(l);
@@ -234,29 +248,56 @@ function ens(args: string[]): Record<string, string> {
   }
   return o;
 }
-let ensPrice: Record<string, string> = {};
-await check('ENS price jennycruzy.eth (mainnet, ENSv2, USDC)', async () => {
-  ensPrice = ens(['price', 'jennycruzy.eth']);
-  expect(ensPrice.version === 'v2', `version ${ensPrice.version}`);
-  expect(ensPrice.tokenSymbol === 'USDC', `token ${ensPrice.tokenSymbol}`);
-  return `${ensPrice.totalFormatted} USDC for ${Number(ensPrice.duration) / 86400} days (premium ${ensPrice.premium}); registrar ${ensPrice.registrar}; payment token ${ensPrice.paymentToken}`;
+const ensAdmin = '0x9247f6014E4464864E82226CAe272D1B9E49F8E6';
+const ensDep = JSON.parse(readFileSync(join(here, '..', '..', 'deployments', 'ens-mainnet.json'), 'utf8'));
+const USDC_MAINNET = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
+let ensAvail: Record<string, string> = {};
+await check('ENS jennycruzy.eth is registered on ENSv2 and owned by the admin account', async () => {
+  const w = ens(['whois', 'jennycruzy.eth']);
+  expect(w.kind === 'v2' && w.status === 'REGISTERED', `kind ${w.kind}, status ${w.status}`);
+  expect(w.owner!.toLowerCase() === ensAdmin.toLowerCase(), `owner ${w.owner}`);
+  expect(w.resolver!.toLowerCase() === ensDep.resolver.toLowerCase(), `resolver ${w.resolver}`);
+  return `status REGISTERED, owner ${w.owner}, resolver ${w.resolver}`;
 });
-await check('ENS jennycruzy.eth available', async () => {
-  const a = ens(['available', 'jennycruzy.eth']);
-  expect(a.available === 'true', `available=${a.available}`);
-  return `available=true, registry ${a.registry}`;
+await check('ENS jennycruzy.eth is no longer available', async () => {
+  ensAvail = ens(['available', 'jennycruzy.eth']);
+  expect(ensAvail.available === 'false', `available=${ensAvail.available}`);
+  expect(ensAvail.version === 'v2', `version ${ensAvail.version}`);
+  return `available=false, registry ${ensAvail.registry}, registrar ${ensAvail.registrar}`;
 });
 await check('ENSv2 registrar on chain: ETH_REGISTRY() matches CLI registry', async () => {
-  const c = new ethers.Contract(ensPrice.registrar!, ['function ETH_REGISTRY() view returns (address)'], eProv);
+  if (!ensAvail.registrar) ensAvail = ens(['available', 'jennycruzy.eth']);
+  const c = new ethers.Contract(ensAvail.registrar!, ['function ETH_REGISTRY() view returns (address)'], eProv);
   const reg: string = await c.ETH_REGISTRY!();
-  expect(reg.toLowerCase() === ensPrice.registry!.toLowerCase(), `${reg} != ${ensPrice.registry}`);
-  return `registrar ${ensPrice.registrar} -> registry ${reg}`;
+  expect(reg.toLowerCase() === ensAvail.registry!.toLowerCase(), `${reg} != ${ensAvail.registry}`);
+  return `registrar ${ensAvail.registrar} -> registry ${reg}`;
+});
+await check('ENS jennycruzy.eth expires in December 2027', async () => {
+  const w = ens(['whois', 'jennycruzy.eth']);
+  const expiry = Number(w.expiry);
+  expect(expiry > Date.now() / 1000, `expiry ${w.expiryDate} is in the past`);
+  expect(w.expiryDate!.startsWith('2027-12-05'), `expiry ${w.expiryDate}`);
+  return `expires ${w.expiryDate}`;
+});
+await check('ENS subnames plain and holdfast are registered under the subregistry', async () => {
+  const seen: string[] = [];
+  for (const n of ['plain', 'holdfast']) {
+    const w = ens(['whois', `${n}.jennycruzy.eth`]);
+    expect(w.status === 'REGISTERED', `${n}: status ${w.status}`);
+    expect(w.registry!.toLowerCase() === ensDep.subregistry.toLowerCase(), `${n}: registry ${w.registry}`);
+    expect(w.owner!.toLowerCase() === ensAdmin.toLowerCase(), `${n}: owner ${w.owner}`);
+    seen.push(`${n}.jennycruzy.eth`);
+  }
+  return `${seen.join(', ')} in subregistry ${ensDep.subregistry}`;
 });
 await check('ENS payment token is mainnet USDC with 6 decimals', async () => {
-  const c = new ethers.Contract(ensPrice.paymentToken!, ['function symbol() view returns (string)', 'function decimals() view returns (uint8)'], eProv);
+  const c = new ethers.Contract(USDC_MAINNET, ['function symbol() view returns (string)', 'function decimals() view returns (uint8)'], eProv);
   const [s, d] = await Promise.all([c.symbol!(), c.decimals!()]);
   expect(s === 'USDC' && Number(d) === 6, `${s} ${d}`);
-  return `${s}, ${d} decimals at ${ensPrice.paymentToken}`;
+  const approve = ensDep.txs.find((t: any) => t.label === 'approve usdc');
+  const tx = await eProv.getTransaction(approve.hash);
+  expect(tx?.to?.toLowerCase() === USDC_MAINNET.toLowerCase(), `the registration approval went to ${tx?.to}`);
+  return `${s}, ${d} decimals at ${USDC_MAINNET}; registration was paid with it (approval ${approve.hash})`;
 });
 await check('Ethereum gas price (mainnet)', async () => {
   const fd = await eProv.getFeeData();
@@ -264,5 +305,5 @@ await check('Ethereum gas price (mainnet)', async () => {
 });
 
 console.log('\n' + rows.join('\n'));
-console.log(`\n${rows.length - fails}/${rows.length} passed`);
+console.log(`\n${rows.length - fails - skipped}/${rows.length - skipped} passed${skipped ? `, ${skipped} skipped` : ''}`);
 process.exit(fails ? 1 : 0);
