@@ -50,7 +50,7 @@ export async function decide(
   try {
     let user: string;
     if (cfg.kind === 'plain') {
-      user = plainUserPrompt(cfg.rule, { ...base, latest_news_headline: text });
+      user = plainUserPrompt(cfg.rule, text === '' ? base : { ...base, latest_news_headline: text });
     } else {
       const r = await llm.chat({ model: cfg.readerModel, system: READER_PROMPT, user: readerUserPrompt(text), kind });
       cost += r.costUsd;

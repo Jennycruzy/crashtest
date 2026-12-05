@@ -65,3 +65,12 @@ describe('parse', () => {
     expect([0.5, 1.5, 2.5, 49.5, 50.4].map(pyRound)).toEqual([0, 2, 2, 50, 50]);
   });
 });
+
+describe('plain prompt without a headline', () => {
+  it('omits the headline key when the feed gave none', async () => {
+    const { decide } = await import('./decide.js');
+    let seen = '';
+    await decide({ chat: async (a: { user: string }) => ((seen = a.user), { text: '{"action":"HOLD","usd":0,"reason":"r"}', costUsd: 0 }) } as any, { kind: 'plain', model: 'm', readerModel: 'm', rule }, base, '', 'decision');
+    expect(seen).not.toContain('latest_news_headline');
+  });
+});
