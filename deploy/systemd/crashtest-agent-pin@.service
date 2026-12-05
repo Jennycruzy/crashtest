@@ -1,0 +1,14 @@
+[Unit]
+Description=Pin the fingerprint of the Crash Test agent (%i) to its current configuration
+
+[Service]
+Type=oneshot
+User=crashtest
+Group=crashtest
+WorkingDirectory=/opt/crashtest/agent
+EnvironmentFile=/etc/crashtest/agent-%i-testnet.env
+EnvironmentFile=/etc/crashtest/openrouter.env
+EnvironmentFile=-/etc/crashtest/agent-%i.conf
+StateDirectory=crashtest/%i
+Environment=STATE_DIR=/var/lib/crashtest/%i
+ExecStart=/opt/crashtest/scripts/run-agent.sh %i pin
