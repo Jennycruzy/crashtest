@@ -14,7 +14,7 @@ import { ratingText, signerOf } from '../../referee/src/public.js';
 import { loadOurAccounts, PlayerStore, RateLimiter } from './ours.js';
 import { fundPlayer, type Sponsor } from './players.js';
 import { DailyLimit, quoteFor, runHire, verifyPayment, type HirerConfig, type HireResult, type SalesLog } from './hirer.js';
-import { addCheckRoute, type CheckDeps } from './x402.js';
+import { addCheckRoute, mainnetAlias, type CheckDeps } from './x402.js';
 import type { X402Log } from './x402log.js';
 
 export interface Ctx {
@@ -129,6 +129,7 @@ export function buildApp(ctx: Ctx): Hono {
 
   // standard x402 on the paid routes; the older x-hedera-payment header is still honoured by the rating route
   if (ctx.x402) {
+    mainnetAlias(app);
     app.use('/api/*', ctx.x402.gate);
     addCheckRoute(app, ctx.x402.check);
   }

@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Llm } from '../../agent/src/llm.js';
 import { loadDeployments, type Deployments } from './config.js';
 import { RateLimiter } from './ours.js';
-import { addCheckRoute, buildGate, CHECK_PATH, paymentOfHeader, paymentOfTransaction, type CheckDeps } from './x402.js';
+import { addCheckRoute, buildGate, CHECK_PATH, mainnetAlias, paymentOfHeader, paymentOfTransaction, type CheckDeps } from './x402.js';
 import { DailySpend, X402Log } from './x402log.js';
 
 const dep: Deployments = loadDeployments();
@@ -43,6 +43,7 @@ function build(over: Partial<CheckDeps> = {}, llm?: Llm) {
   const fac = facilitator();
   const log = new X402Log(join(dir, 'x402.json'));
   const app = new Hono();
+  mainnetAlias(app);
   const ours = (id: string | null) => id === OURS;
   const gate = buildGate({ dep, base: 'https://example.test', prices, facilitators: { testnet: fac as any, mainnet: fac as any }, log, isOurs: ours });
   app.use('/api/*', gate);
@@ -99,13 +100,26 @@ describe('402 quote', () => {
     expect(r.status).toBe(402);
     const q = JSON.parse(Buffer.from(r.headers.get('PAYMENT-REQUIRED')!, 'base64').toString('utf8'));
     expect(q.accepts[0]).toMatchObject({ network: 'hedera:mainnet', asset: '0.0.0', amount: '5000000', payTo: holdMain, extra: { feePayer: '0.0.10571514' } });
-    expect(q.resource.url).toBe('https://example.test/api/rating/holdfast/full?network=mainnet');
+    expect(q.resource.url).toBe('https://example.test/api/mainnet/rating/holdfast/full');
   });
   it('the older header still reaches the rating route', async () => {
     const { app, fac } = build();
     const r = await app.request('/api/rating/holdfast/full', { headers: { 'x-hedera-payment': '0.0.1@1.2' } });
     expect(await r.json()).toEqual({ ok: true, via: 'legacy' });
     expect(fac.verify).not.toHaveBeenCalled();
+  });
+});
+
+describe('mainnet address', () => {
+  it('answers /api/mainnet/... as the mainnet version and settles on mainnet', async () => {
+    const { app, log } = build();
+    const first = await post(app, '/api/mainnet/x402/check', { text: 'x' });
+    expect(first.status).toBe(402);
+    expect(JSON.parse(Buffer.from(first.headers.get('PAYMENT-REQUIRED')!, 'base64').toString('utf8')).accepts[0]).toMatchObject({ network: 'hedera:mainnet', payTo: holdMain });
+    const r = await payFor(app, '/api/mainnet/x402/check', PAYER, { method: 'POST', body: { text: 'x' } });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ network: 'mainnet' });
+    expect(log.all()[0]!.net).toBe('mainnet');
   });
 });
 
