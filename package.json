@@ -3,16 +3,23 @@
   "private": true,
   "license": "MIT",
   "packageManager": "pnpm@10.29.1",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "fact-check": "pnpm --filter @crashtest/scripts fact-check"
+    "fact-check": "pnpm --filter @crashtest/scripts fact-check",
+    "lint": "eslint . && cd contracts && forge fmt --check"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0",
-    "vitest": "^2.1.0"
-  }
+    "vitest": "^2.1.0",
+    "eslint": "^9.15.0",
+    "@eslint/js": "^9.15.0",
+    "typescript-eslint": "^8.15.0"
+  },
+  "type": "module"
 }
