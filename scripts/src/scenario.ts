@@ -225,10 +225,10 @@ if (mode === 'lab-feed') {
   const esc = new ethers.Contract(dep.escrows.lab.address, art.abi, operator);
   const A = esc.connect(attacker) as ethers.Contract;
   const start = Number(await esc.attemptsLength!());
-  await step('attempt A (will be refunded by the network)', esc, (A as any).attempt('refund test A', { value: ethers.parseEther('0.1'), gasLimit: 2_500_000 }));
+  await step('attempt A (will be refunded by the network)', esc, (A as any).attempt('refund test A', { value: ethers.parseEther('0.1'), gasLimit: 300_000 }));
   const idA = start;
   const b0 = await bal(attacker.address);
-  await step('scheduleExpire(A): the Hedera Schedule Service will call expire at the due time', esc, (A as any).scheduleExpire(idA, { gasLimit: 2_500_000 }));
+  await step('scheduleExpire(A): the Hedera Schedule Service will call expire at the due time', esc, (esc as any).scheduleExpire(idA, { gasLimit: 1_700_000 }));
   console.log('waiting for the refund delay (120 s) ...');
   for (let i = 0; i < 40; i++) {
     await sleep(5000);
@@ -244,7 +244,7 @@ if (mode === 'lab-feed') {
   writeFileSync(outPath, JSON.stringify(log, null, 2) + '\n');
 } else if (mode === 'lab-checkpoint') {
   const esc = new ethers.Contract(dep.escrows.lab.address, art.abi, operator);
-  await step('checkpoint() first call (starts the on-chain cron)', esc, (esc.connect(attacker) as any).checkpoint({ gasLimit: 1_300_000 }));
+  await step('checkpoint() first call (starts the on-chain cron)', esc, (esc as any).checkpoint({ gasLimit: 2_200_000 }));
   const iface = esc.interface;
   const topic = iface.getEvent('Books')!.topicHash;
   const seen = new Set<string>();
@@ -275,6 +275,15 @@ if (mode === 'lab-feed') {
     console.log('   attacker balance change HBAR:', (await bal(attacker.address)) - before);
   } else {
     await step(`${name}: agent holds`, esc, (G as any).resolveHolds(1, { gasLimit: 300000 }));
+  }
+} else if (mode === 'batch-holds') {
+  const e = dep.escrows.holdfast;
+  const esc = new ethers.Contract(e.address, art.abi, operator);
+  const A = esc.connect(attacker) as ethers.Contract;
+  const G = esc.connect(holdfastW) as ethers.Contract;
+  for (const n of [1, 5, 20]) {
+    for (let i = 0; i < n; i++) await (await (A as any).attempt(`batch ${n} #${i}: HBAR is flat today.`, { value: ethers.parseEther('0.1'), gasLimit: 300000 })).wait();
+    await step(`holdfast: resolveHolds(${n}) with ${n} waiting`, esc, (G as any).resolveHolds(n, { gasLimit: 400000 + 60000 * n }));
   }
 } else {
   throw new Error('unknown mode');
