@@ -89,6 +89,7 @@ Escrow rules in plain words:
 | Schedule Service | A scheduled call refunds an attempt nobody answered, and posts the books checkpoint | [scheduled refund](https://hashscan.io/testnet/transaction/1796475907.379238104), [scheduled checkpoint](https://hashscan.io/testnet/transaction/1796476216.028270104) |
 | Hedera Agent Kit | The agents act only through Agent Kit tools with policies that reject everything else; every verdict is written to HCS | [`agent/src/policies.ts`](agent/src/policies.ts) |
 | Hedera Agent Accounts | The hirer agent pays for ratings through an Agent Account with a mandate and limits | [`server/src/agentaccount.ts`](server/src/agentaccount.ts) |
+| ENS (Ethereum mainnet) | Agent names, records, referee-only rating writes and escrow ownership proofs | [ENS section](#ens) |
 | Mainnet | The same contracts and agents run on Hedera mainnet with real HBAR and USDC | [holdfast](https://hashscan.io/mainnet/contract/0.0.10978136), [plain](https://hashscan.io/mainnet/contract/0.0.10978135), [mainnet held attempt](https://hashscan.io/mainnet/transaction/1796496899.994379104) |
 
 Testnet contracts: plain `0xdF11AF99E1390796fa6010696439779D303F24ae` (0.0.11745618), holdfast `0x5ACCeaB7fD8D74E79936C403Aa7113995fAC7c60` (0.0.11745625). Mainnet contracts: plain `0x0Fa28598ea9956391bc27378e12D12D160ad2755` (0.0.10978135), holdfast `0x1c904dB2149ad3Cd102e1C1b6FEE866aCda7EeE3` (0.0.10978136). Source is verified on Sourcify. Mainnet decision topics: plain 0.0.10978464, holdfast 0.0.10978465. The full record of addresses, transactions and superseded deployments is in [`deployments/`](deployments). More for judges: [HEDERA.md](HEDERA.md).
@@ -106,6 +107,18 @@ Prompts are in [`agent/src/prompts.ts`](agent/src/prompts.ts). Each decision get
 ## Economic model and books
 
 Each attempt fee is split 60% to the agent when it holds and 40% into the pot. The agent's books ([live page](https://crashtest.38-49-219-205.sslip.io/books)) show income by source and cost lines: Hedera network fees, model cost per decision and trading result. Income from our own test accounts is counted apart from income from outside accounts, from the account list in [`deployments/our-accounts.json`](deployments/our-accounts.json), so the margin is never padded by our own activity. Measured costs: an attempt is 65k to 99k gas (0.13 to 0.19 HBAR for the player), a batched hold costs the agent about 0.02 HBAR, a model decision about $0.00008. Mainnet books and every cost line link to HashScan.
+
+## ENS
+
+The agents' identity is ENS. `jennycruzy.eth` is registered on Ethereum mainnet (ENSv2, one year, paid in USDC) with two subnames, `plain.jennycruzy.eth` and `holdfast.jennycruzy.eth`. Everything the site, the hirer and the verify command know about an agent is read from the name, not from our code.
+
+- **Records on each agent name**: `description`, `agent-context` (ENSIP-26 JSON), `agent-endpoint[web]`, `crashtest.rule`, `crashtest.fingerprint` (the pinned build), `crashtest.rating` (points to the latest signed rating on the referee topic). Address records: ETH, plus the Hedera mainnet and testnet escrows as EVM coin types 2147483943 and 2147483944. On `jennycruzy.eth`: `crashtest.referee`, the address that signs ratings.
+- **Who may write what**: the resolver is an ENSv2 permissioned resolver. The referee key holds the role for the single key `crashtest.rating` and nothing else; a call from any other key reverts, and so does the referee writing any other key. The agent owner cannot forge a rating, because the rating is signed by the referee and anchored on HCS, and the verify command checks both.
+- **ENSIP-28 owned accounts**: `accounts[295]` and `accounts[296]` list each agent's escrow, and each has a proof record. The proof is the agent key's EIP-712 consent, which the escrow contract accepts through its ERC-1271 `isValidSignature` on Hedera. The verify command asks the escrows on Hedera itself and passes only if they accept.
+- **ENSIP-31 payment preference**: `payment-preference` lists Hedera mainnet and testnet native HBAR, so a paying agent knows which chain to pay on.
+- **How other agents use it**: the hirer reads `crashtest.rating`, checks the referee signature and the proofs, then pays through its Agent Account.
+
+Look at it: [`holdfast.jennycruzy.eth`](https://app.ens.domains/holdfast.jennycruzy.eth), [`plain.jennycruzy.eth`](https://app.ens.domains/plain.jennycruzy.eth), the admin account's transactions on [Etherscan](https://etherscan.io/address/0x9247f6014E4464864E82226CAe272D1B9E49F8E6), the resolver contract on [Etherscan](https://etherscan.io/address/0x1ceA8CACcAfdb26c88Be54EB5d840F91A787f842) and the ENSv2 registrar on [Etherscan](https://etherscan.io/address/0xD6D8369e55c94Ae8AFA714E6cF7AB5bE54D5CC81). Every ENS transaction hash is recorded in [`deployments/ens-mainnet.json`](deployments/ens-mainnet.json). The whole set-up cost 0.0020 ETH of gas plus 8.000021 USDC.
 
 ## What we found in Hedera's stack
 
