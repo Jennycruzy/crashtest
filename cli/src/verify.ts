@@ -18,7 +18,7 @@ for (const agent of names) {
     console.error(`unknown agent "${agent}"; known: ${Object.keys(registry.agents).join(', ')}`);
     process.exit(2);
   }
-  const r = await runChecks(registry, agent);
+  const r = await runChecks(registry, agent, fetch, process.env.ETH_RPC_URL);
   failed ||= r.failed;
   console.log(`\n${agent}`);
   const w = Math.max(...r.rows.map((x) => x.check.length));
