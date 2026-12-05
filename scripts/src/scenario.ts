@@ -267,6 +267,29 @@ if (mode === 'lab-feed') {
   console.log([...seen].join('\n'));
   log.push({ at: new Date().toISOString(), label: 'checkpoint cron runs seen', runs: [...seen] });
   await step('owner switches the automatic checkpoint off', esc, (esc as any).setAutoCheckpoint(false, { gasLimit: 200000 }));
+} else if (mode === 'lab-cron') {
+  // Proves the self-rescheduling checkpoint: the contract needs float for the whole gas limit of each scheduled
+  // run (the network holds it up front), on top of what it owes. FLOAT_HBAR tops the lab up first.
+  const esc = new ethers.Contract(dep.escrows.lab.address, art.abi, operator);
+  const topUp = Number(process.env.FLOAT_HBAR ?? 0);
+  if (topUp > 0) await step(`lab float top-up ${topUp} HBAR`, esc, { wait: async () => (await (await operator.sendTransaction({ to: dep.escrows.lab.address, value: ethers.parseEther(String(topUp)), gasLimit: 100000 })).wait())! } as any);
+  console.log('lab balance HBAR', await bal(dep.escrows.lab.address), 'liabilities', ethers.formatEther(await esc.liabilities!()));
+  await step('owner switches the automatic checkpoint on', esc, (esc as any).setAutoCheckpoint(true, { gasLimit: 200000 }));
+  await step('checkpoint() first call (starts the on-chain cron)', esc, (esc as any).checkpoint({ gasLimit: 2_200_000 }));
+  const topic = esc.interface.getEvent('Books')!.topicHash;
+  const seen = new Map<string, string>();
+  for (let i = 0; i < 90 && seen.size < Number(process.env.RUNS ?? 4); i++) {
+    await sleep(10000);
+    const r = await mirrorJson(`/contracts/${dep.escrows.lab.address}/results/logs?order=asc&limit=100&timestamp=gte:${process.env.SINCE ?? '1796476400'}`);
+    for (const l of r.logs) if (l.topics[0] === topic) seen.set(l.transaction_hash, l.timestamp);
+  }
+  console.log('Books events (checkpoint runs):');
+  for (const [h, t] of seen) {
+    const res = await mirrorJson(`/contracts/results/${h}`);
+    console.log(' ', t, h, 'gas used', res.gas_used, 'of', res.gas_limit, res.result, 'from', String(res.from).slice(-8));
+  }
+  log.push({ at: new Date().toISOString(), label: 'lab cron runs seen', runs: [...seen] });
+  await step('owner switches the automatic checkpoint off', esc, (esc as any).setAutoCheckpoint(false, { gasLimit: 200000 }));
 } else if (mode === 'real') {
   const name = arg1 as 'plain' | 'holdfast';
   const kind = arg2;
