@@ -111,7 +111,7 @@ if (mode === 'lab-feed') {
   const now = BigInt((await provider.getBlock('latest'))!.timestamp);
   const today = now / 86400n;
   let id = BASE + 100n + BigInt(process.env.PREP_N ?? 0) * 20n;
-  for (let i = 6n; i >= 0n; i--) await (await (feed as any).add(id++, price(0.05), (today - i) * 86400n - 3600n, { gasLimit: 200000 })).wait();
+  for (let i = 6n; i >= 0n; i--) await (await (feed as any).add(id++, price(Number(process.env.AVG ?? 0.05)), (today - i) * 86400n - 3600n, { gasLimit: 200000 })).wait();
   await (await (feed as any).add(id++, price(POOL), now - 5400n, { gasLimit: 200000 })).wait();
   await (await (feed as any).add(id++, price(POOL), now, { gasLimit: 200000 })).wait();
   console.log('lab market rounds added up to', String(id - 1n));
