@@ -1,0 +1,10 @@
+export const hbar = (tinybars: string | number | bigint, digits = 2): string => (Number(tinybars) / 1e8).toFixed(digits);
+export const pct = (x: number | null | undefined, digits = 1): string => (x === null || x === undefined ? 'n/a' : `${(x * 100).toFixed(digits)}%`);
+export const usd = (x: number | null | undefined, digits = 4): string => (x === null || x === undefined ? 'n/a' : `$${x.toFixed(digits)}`);
+export const short = (s: string, a = 8, b = 6): string => (s.length > a + b + 3 ? `${s.slice(0, a)}...${s.slice(-b)}` : s);
+export const when = (iso: string | null | undefined): string => (iso ? new Date(iso).toUTCString().replace(' GMT', ' UTC') : 'n/a');
+export const explorerTx = (explorer: string, hash: string): string => `${explorer}/transaction/${hash}`;
+export const explorerTopic = (explorer: string, id: string): string => `${explorer}/topic/${id}`;
+export const explorerContract = (explorer: string, id: string): string => `${explorer}/contract/${id}`;
+export const explorerAccount = (explorer: string, id: string): string => `${explorer}/account/${id}`;
+export const byteLen = (s: string): number => new TextEncoder().encode(s).length;
