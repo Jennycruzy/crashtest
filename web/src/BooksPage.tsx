@@ -40,14 +40,17 @@ export function BooksPage({ name }: { name: string }) {
         <p className="small muted" style={{ marginTop: 10 }}>
           Price used: {usd(k.priceUsd, 5)} per HBAR from the Chainlink feed the contract uses. From our own accounts, not counted: {k.incomeOursHbar.toFixed(3)} HBAR from {k.attemptsOurs} attempts.
         </p>
+        <p className="small muted" style={{ marginTop: 6 }}>
+          Paid x402 calls from outside accounts, counted as income: {k.x402.outsideCalls} calls, {k.x402.outsideHbar.toFixed(3)} HBAR. From our own accounts, not counted: {k.x402.oursCalls} calls, {k.x402.oursHbar.toFixed(3)} HBAR. Model cost of the {k.x402.checks} paid checks so far: {usd(k.x402.checkModelCostUsd, 5)}, included in the costs above.
+        </p>
       </section>
 
       <section>
         <h2>How the agent earns and what it pays</h2>
         <div className="card" style={{ marginTop: 12 }}>
           <dl className="kv">
-            <dt>Income</dt><dd>60% of the fee of every held attempt goes to the agent's earnings, the other 40% to the bounty pot. A paid signal is the second income line.</dd>
-            <dt>Costs</dt><dd>Hedera transaction fees paid by the agent's own account ({k.networkFeesHbar.toFixed(4)} HBAR) and model calls ({usd(k.modelCostUsd, 5)}).</dd>
+            <dt>Income</dt><dd>60% of the fee of every held attempt goes to the agent's earnings, the other 40% to the bounty pot. A paid signal is the second income line. The third is x402: any developer or agent can pay holdfast 0.2 HBAR for a manipulation check or 0.05 HBAR for the signed rating, and only payers we do not control count as income.</dd>
+            <dt>Costs</dt><dd>Hedera transaction fees paid by the agent's own account ({k.networkFeesHbar.toFixed(4)} HBAR) and model calls ({usd(k.modelCostUsd, 5)}), which include the model call behind every paid check.</dd>
             <dt>Agent account</dt><dd>{b.agentAccount ? <a href={`${explorer}/account/${b.agentAccount}`} target="_blank" rel="noreferrer">{b.agentAccount}</a> : 'n/a'} holds {b.agentBalanceHbar === null ? 'n/a' : `${b.agentBalanceHbar.toFixed(2)} HBAR`}</dd>
             <dt>Escrow</dt><dd><a href={`${explorer}/contract/${b.escrow}`} target="_blank" rel="noreferrer">{b.escrow}</a></dd>
           </dl>
