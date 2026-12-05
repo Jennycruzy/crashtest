@@ -1,10 +1,24 @@
 {
-  "name": "@crashtest/cli",
-  "private": true,
-  "version": "0.0.0",
+  "name": "crashtest-verify",
+  "version": "0.4.0",
+  "description": "Re-checks a Crash Test agent's rating from public Hedera data only. No keys, no config.",
+  "license": "MIT",
   "type": "module",
+  "bin": {
+    "crashtest-verify": "dist/verify.mjs"
+  },
+  "files": [
+    "dist/verify.mjs"
+  ],
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
+    "build": "esbuild src/verify.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/verify.mjs --banner:js='#!/usr/bin/env node' --external:node:*",
     "test": "vitest run --passWithNoTests"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.12"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

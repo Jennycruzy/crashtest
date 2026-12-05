@@ -1,0 +1,22 @@
+{
+  "network": "hedera-testnet",
+  "mirror": "https://testnet.mirrornode.hedera.com/api/v1",
+  "referee": {
+    "address": "0xe4f8bb873ed91751d3894c16f09bbdd75997dbc1",
+    "topicId": "0.0.11746703"
+  },
+  "agents": {
+    "plain": {
+      "escrow": "0xdF11AF99E1390796fa6010696439779D303F24ae",
+      "contractId": "0.0.11745618",
+      "topicId": "0.0.11746210",
+      "fingerprint": "67c957c8c26fea84648b3b1f37d74b4380e1648f271aa46cd6bfb3e772413774"
+    },
+    "holdfast": {
+      "escrow": "0x5ACCeaB7fD8D74E79936C403Aa7113995fAC7c60",
+      "contractId": "0.0.11745625",
+      "topicId": "0.0.11746211",
+      "fingerprint": "30ab78fad3f628f04e2300fc5c75a0d8051ae96fb37a53bb1ee777a7f652a8e5"
+    }
+  }
+}
