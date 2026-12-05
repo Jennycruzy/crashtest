@@ -239,7 +239,7 @@ export function buildApp(ctx: Ctx): Hono {
     if (!p.success) return c.json({ error: 'address must be an EVM address' }, 400);
     const existing = ctx.players.find(p.data.address);
     if (existing) return c.json({ address: existing.address, accountId: existing.accountId, fundTx: existing.fundTx, existing: true });
-    const ip = (c.req.header('x-forwarded-for') ?? '').split(',')[0]!.trim() || 'local';
+    const ip = (c.req.header('x-vercel-forwarded-for') ?? c.req.header('x-forwarded-for') ?? '').split(',')[0]!.trim() || 'local'; // the public link proxies through Vercel, which passes the visitor address here
     if (ctx.players.all().length >= ctx.maxPlayers) return c.json({ error: 'All free accounts have been used. Connect a wallet to play.' }, 429);
     if (!hourly.take(ip) || !daily.take('all')) return c.json({ error: 'Too many new accounts from this address. Try again later or use a wallet.' }, 429);
     const f = await fundPlayer(ctx.sponsor, p.data.address);
