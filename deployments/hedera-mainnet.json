@@ -240,5 +240,30 @@
         "ab3887f6c3bd0df753556b3897e2add83a7e2549c493d273ecb479f783e2f914"
       ]
     }
+  },
+  "hirerSpending": {
+    "hirerCreateTx": "0.0.10978103@1796508700.695234551",
+    "hirerAccountId": "0.0.10978611",
+    "hirerEvm": "0x9f9641659d5fae5235765e1ffd59eefa9f76fca1",
+    "contractId": "0.0.10978612",
+    "address": "0xd692D90664DfE6d2E06Cfe2fFf85c7B798e852f7",
+    "deployTx": "0xc0f1b4dc59f4769153c1dd63537320c8dd30abdc344293aea6a833106656bf8c",
+    "owner": "0x2a9ebaa881a9c35f015e02ba012ad6d8ee5b01fb",
+    "ownerAccountId": "0.0.10978103",
+    "perPaymentTinybars": "10000000",
+    "perDayTinybars": "100000000",
+    "allowlist": [
+      {
+        "account": "0.0.10978103",
+        "evm": "0x2a9ebaa881a9c35f015e02ba012ad6d8ee5b01fb"
+      },
+      {
+        "account": "0.0.10978134",
+        "evm": "0x281c8e69b443c529464cda0775a1c20b930d1bb6"
+      }
+    ],
+    "fundTx": "0.0.10978103@1796508721.362450831",
+    "fundedHbar": 1,
+    "sourcify": "exact_match"
   }
 }
