@@ -1,0 +1,33 @@
+[Unit]
+Description=Crash Test agent on Hedera mainnet (%i)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+User=crashtest
+Group=crashtest
+WorkingDirectory=/opt/crashtest/agent
+EnvironmentFile=/etc/crashtest/agent-%i-mainnet.env
+EnvironmentFile=/etc/crashtest/openrouter.env
+Environment=NETWORK=mainnet
+Environment=STATE_DIR=/var/lib/crashtest/%i-mainnet
+Environment=NODE_ENV=production
+Environment=MAX_MARKET_BUYS_PER_DAY=1
+Environment=MAX_MARKET_USD=0.1
+Environment=DAILY_HBAR_CAP=6
+Environment=MODEL_SPEND_CAP_USD=0.08
+StateDirectory=crashtest/%i-mainnet
+ExecStart=/opt/crashtest/scripts/run-agent.sh %i run
+Restart=on-failure
+RestartSec=10
+RestartPreventExitStatus=78
+MemoryMax=640M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

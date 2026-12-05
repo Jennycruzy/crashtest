@@ -3,6 +3,10 @@ import { fileURLToPath } from 'node:url';
 import { Client, AccountId, PrivateKey } from '@hiero-ledger/sdk';
 import { ethers } from 'ethers';
 import { envNumber, loadDeployments, requireEnv, TESTNET } from './config.js';
+
+const MAINNET = { rpc: 'https://mainnet.hashio.io/api', mirror: 'https://mainnet.mirrornode.hedera.com/api/v1', chainId: 295 };
+const onMainnet = process.env.NETWORK === 'mainnet';
+const NET = onMainnet ? MAINNET : TESTNET;
 import { EscrowClient, makeHintsProvider } from './escrow.js';
 import { chainlinkSource } from './feed.js';
 import { FileFingerprintSource, FingerprintMismatch } from './fingerprint.js';
@@ -24,18 +28,24 @@ if (agentArg !== 'plain' && agentArg !== 'holdfast') {
 }
 const agent = agentArg;
 
+async function accountIdOf(mirror: string, evm: string): Promise<string> {
+  const r = await fetch(`${mirror}/accounts/${evm}`);
+  if (!r.ok) throw new Error(`no Hedera account for ${evm}`);
+  return ((await r.json()) as { account: string }).account;
+}
+
 async function main(): Promise<void> {
-  const dep = loadDeployments(process.env.DEPLOYMENTS ?? join(here, '..', '..', 'deployments', 'hedera-testnet.json'));
+  const dep = loadDeployments(process.env.DEPLOYMENTS ?? join(here, '..', '..', 'deployments', onMainnet ? 'hedera-mainnet.json' : 'hedera-testnet.json'));
   const stateDir = process.env.STATE_DIR ?? `/var/lib/crashtest/${agent}`;
 
-  const provider = new ethers.JsonRpcProvider(TESTNET.rpc, TESTNET.chainId, { staticNetwork: true });
+  const provider = new ethers.JsonRpcProvider(NET.rpc, NET.chainId, { staticNetwork: true });
   const key = requireEnv('PRIVATE_KEY');
   const wallet = new ethers.Wallet(key.startsWith('0x') ? key : `0x${key}`, provider);
-  const accountId = requireEnv('ACCOUNT_ID');
+  const accountId = process.env.ACCOUNT_ID ?? (await accountIdOf(NET.mirror, wallet.address));
 
   const escInfo = dep.escrows[agent];
   if (!escInfo) throw new Error(`no ${agent} escrow in the deployment record`);
-  const esc = new EscrowClient(escInfo.address, provider, TESTNET.mirror, wallet);
+  const esc = new EscrowClient(escInfo.address, provider, NET.mirror, wallet);
   const params = await esc.params();
   if (params.agent.toLowerCase() !== wallet.address.toLowerCase()) throw new Error('this key is not the escrow agent');
   const src = chainlinkSource(dep.contracts.chainlinkHbarUsd, provider);
@@ -59,7 +69,7 @@ async function main(): Promise<void> {
   const topic = dep.topics?.[agent]?.topicId;
   if (!topic) throw new Error(`no decision topic for ${agent} in the deployment record`);
 
-  const client = Client.forTestnet().setOperator(AccountId.fromString(accountId), PrivateKey.fromStringECDSA(key.replace(/^0x/, '')));
+  const client = (onMainnet ? Client.forMainnet() : Client.forTestnet()).setOperator(AccountId.fromString(accountId), PrivateKey.fromStringECDSA(key.replace(/^0x/, '')));
 
   // eslint-disable-next-line prefer-const
   let rt!: Runtime;

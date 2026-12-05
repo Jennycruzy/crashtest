@@ -216,5 +216,29 @@
     "holdfast": "exact_match",
     "chainId": 295
   },
-  "note": "Escrow owner is the holdfast agent account 0.0.10978103 for both escrows; the holdfast escrow agent is the same account; the plain escrow agent is the plain agent account. Services are not started."
+  "note": "Escrow owner is the holdfast agent account 0.0.10978103 for both escrows; the holdfast escrow agent is the same account; the plain escrow agent is the plain agent account. Services are not started.",
+  "topics": {
+    "plain": {
+      "topicId": "0.0.10978464",
+      "createTx": "0.0.10978134@1796496527.781659082"
+    },
+    "holdfast": {
+      "topicId": "0.0.10978465",
+      "createTx": "0.0.10978103@1796496532.699122224"
+    }
+  },
+  "fingerprints": {
+    "plain": {
+      "current": "0a3b9ad1899c2154d1574761e2b11092913736c7f1604ad05744cd6162b702ab",
+      "superseded": [
+        "fce4dc0e08a57df4d787339969c0f5111bf4fa8c2c7a90e4d471ae8d5bc38aa8"
+      ]
+    },
+    "holdfast": {
+      "current": "566ee182db5a739bc4004ee23eaa5e0bb42a2d742b9cdd73054bedb7038513b4",
+      "superseded": [
+        "ab3887f6c3bd0df753556b3897e2add83a7e2549c493d273ecb479f783e2f914"
+      ]
+    }
+  }
 }
