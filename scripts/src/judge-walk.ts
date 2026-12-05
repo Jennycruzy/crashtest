@@ -66,6 +66,11 @@ await page.waitForSelector('text=See the payment on HashScan', { timeout: 180_00
   },
   () => check(false, 'the hirer did not show a payment within 3 minutes'),
 );
+// the mainnet quote is only read here: a judge walk never spends mainnet HBAR
+check((await page.locator('text=Run on mainnet (real HBAR)').count()) > 0, 'the hire page offers a separate mainnet button');
+const mq = await page.request.get(`${base}/api/rating/holdfast/full?network=mainnet`);
+const mqBody: any = await mq.json().catch(() => ({}));
+check(mq.status() === 402 && mqBody.accepts?.[0]?.network === 'hedera:mainnet' && /^0\.0\.\d+$/.test(mqBody.accepts?.[0]?.payTo ?? ''), 'the mainnet rating quote is a 402 on hedera:mainnet with a mainnet payee');
 await page.goto(base + '/verify', { waitUntil: 'networkidle' });
 await page.click('text=Run the check in the browser');
 await page.waitForSelector('text=RESULT: PASS', { timeout: 120_000 }).then(
