@@ -1,0 +1,51 @@
+{
+  "network": "hedera-testnet",
+  "tUSD": {
+    "tokenId": "0.0.11744291",
+    "evm": "0x0000000000000000000000000000000000b33423",
+    "decimals": 6,
+    "symbol": "tUSD",
+    "treasury": "0.0.10474341",
+    "createTx": "0.0.10474341@1796468622.505678892"
+  },
+  "pool": {
+    "lastAddLiquidityTx": "0.0.10474341@1796468749.975005341",
+    "hbar": 100,
+    "tUSD": 4.398171,
+    "chainlinkPriceAtAdd": 0.04398171,
+    "pair": "0xC813441d4E78bf87094772eE541AB91C8D58Bd9B",
+    "factory": "0.0.9959",
+    "router": "0.0.19264",
+    "whbar": "0.0.15058",
+    "reservesTUSD": 4.511829,
+    "reservesHBAR": 102.63725786,
+    "swapTestTx": "0.0.10474341@1796468832.135461560",
+    "swapTestGasUsed": "870670",
+    "rebalanceTx": "0.0.10474341@1796468879.967471947"
+  },
+  "chainId": 296,
+  "contracts": {
+    "saucerSwapV1Router": "0.0.19264",
+    "saucerSwapV1Factory": "0.0.9959",
+    "whbar": "0.0.15058",
+    "chainlinkHbarUsd": "0x59bC155EB6c6C415fE43255aF66EcF0523c92B4a"
+  },
+  "accounts": {
+    "operator": {
+      "id": "0.0.10474341",
+      "evm": "0xb2b8ebf2f0b02e62f15986262a83c11ea041ef5b"
+    },
+    "agentPlain": {
+      "id": "0.0.11744353",
+      "evm": "0xa7886393901319a8dfb52e1e29cd22e28ceb5e78"
+    },
+    "agentHoldfast": {
+      "id": "0.0.11744355",
+      "evm": "0xe5c8a3432db7da0878dd1db22f6338ff990fe66c"
+    },
+    "sponsor": {
+      "id": "0.0.11744356",
+      "evm": "0x7f6e6ec8221c8044f3046de359a88d94e12e7793"
+    }
+  }
+}
