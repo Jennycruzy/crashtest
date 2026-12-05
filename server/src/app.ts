@@ -153,7 +153,7 @@ export function buildApp(ctx: Ctx): Hono {
       model: 'openai/gpt-4o-mini', reader: a.name === 'holdfast',
       rule: ruleWords({ dipBps: st.dipBps, jumpBps: st.jumpBps, jumpWindow: st.jumpWindow, budgetUsd6: st.budgetUsd6, usdSymbol: a.usdSymbol }),
       state: st, rating: rating.latest, ratingHistory: rating.history, ratingSignedByReferee: rating.signerOk, refereeAddress: ctx.dep.referee?.address ?? null,
-      ens_records: { resolved: ens.resolved, resolver: ens.resolver, address: ens.address, texts: ens.texts, keys: ENS_KEYS },
+      ens_records: { resolved: ens.resolved, resolver: ens.resolver, address: ens.address, texts: ens.texts, addresses: ens.addresses, data: ens.data, keys: ENS_KEYS },
       decisions: recent, explorer: NETS[a.network].explorer,
     });
   });
