@@ -1,0 +1,8 @@
+packages:
+  - agent
+  - referee
+  - server
+  - web
+  - cli
+  - evals
+  - scripts

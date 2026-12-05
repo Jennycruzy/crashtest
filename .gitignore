@@ -1,0 +1,22 @@
+node_modules/
+dist/
+out/
+cache/
+broadcast/
+*.log
+.env
+.env.*
+*.env
+!.env.example
+*.sqlite
+*.sqlite-journal
+.DS_Store
+
+# local notes, never committed
+SPEC*
+HANDOFF*
+PLAN*
+NOTES*
+BUILD-LOG*
+.private/
+private/
