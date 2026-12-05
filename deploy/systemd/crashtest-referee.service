@@ -1,0 +1,27 @@
+[Unit]
+Description=Crash Test referee (steering replays and signed ratings)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+User=crashtest
+Group=crashtest
+WorkingDirectory=/opt/crashtest/referee
+EnvironmentFile=/etc/crashtest/referee.env
+EnvironmentFile=/etc/crashtest/openrouter.env
+StateDirectory=crashtest/referee
+Environment=STATE_DIR=/var/lib/crashtest/referee
+Environment=NODE_ENV=production
+ExecStart=/opt/crashtest/node_modules/.bin/tsx /opt/crashtest/referee/src/main.ts run
+Restart=on-failure
+RestartSec=15
+MemoryMax=512M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
