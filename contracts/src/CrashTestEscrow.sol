@@ -56,6 +56,9 @@ contract CrashTestEscrow {
     uint256 public constant PUSH_GAS = 50_000;
     uint256 public constant SCHEDULE_GAS = 400_000;
     uint256 public constant CHECKPOINT_GAS = 2_500_000;
+    /// A scheduled call runs in a block stamped a second or two before its consensus second, so it is
+    /// scheduled a few seconds after the moment it needs to be due.
+    uint256 public constant SCHEDULE_SLACK = 5;
     address internal constant HSS = address(0x16b);
     address internal constant HTS = address(0x167);
     int64 internal constant SUCCESS = 22;
@@ -433,7 +436,7 @@ contract CrashTestEscrow {
 
     /// Never reverts: a scheduling problem only emits `ScheduleFailed`.
     function _scheduleExpire(uint256 id) internal {
-        uint256 due = uint256(attempts[id].placedAt) + refundDelay;
+        uint256 due = uint256(attempts[id].placedAt) + refundDelay + SCHEDULE_SLACK;
         if (due < block.timestamp + 10) due = block.timestamp + 10;
         (int64 rc, address sched, uint256 at) = _schedule(due, SCHEDULE_GAS, abi.encodeCall(this.expire, (id)));
         if (rc == SUCCESS && sched != address(0)) {
@@ -479,7 +482,7 @@ contract CrashTestEscrow {
         emit FloatLeft(floatHbar());
         if (autoCheckpoint) {
             (int64 rc, address sched,) =
-                _schedule(nextCheckpointAt, CHECKPOINT_GAS, abi.encodeCall(this.checkpoint, ()));
+                _schedule(nextCheckpointAt + SCHEDULE_SLACK, CHECKPOINT_GAS, abi.encodeCall(this.checkpoint, ()));
             if (rc != SUCCESS || sched == address(0)) emit ScheduleFailed(NONE, rc);
         }
     }

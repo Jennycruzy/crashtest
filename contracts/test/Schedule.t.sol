@@ -21,10 +21,10 @@ contract ScheduleTest is Base {
     function test_scheduleExpire_schedules_expire_call_at_due_time() public {
         _attempt(alice, "x");
         vm.expectEmit(true, false, false, true);
-        emit ExpiryScheduled(0, address(0xAB01), NOW0 + 30 minutes);
+        emit ExpiryScheduled(0, address(0xAB01), NOW0 + 30 minutes + 5);
         esc.scheduleExpire(0);
         assertEq(hss.lastTo(), address(esc));
-        assertEq(hss.lastExpiry(), NOW0 + 30 minutes);
+        assertEq(hss.lastExpiry(), NOW0 + 30 minutes + 5);
         assertEq(hss.lastData(), abi.encodeCall(esc.expire, (0)));
         assertEq(esc.expirySchedule(0), address(0xAB01));
     }
@@ -54,9 +54,9 @@ contract ScheduleTest is Base {
 
     function test_schedule_busy_tries_following_seconds() public {
         _attempt(alice, "x");
-        hss.setCapAt(NOW0 + 30 minutes + 3);
+        hss.setCapAt(NOW0 + 30 minutes + 5 + 3);
         esc.scheduleExpire(0);
-        assertEq(hss.lastExpiry(), NOW0 + 30 minutes + 3);
+        assertEq(hss.lastExpiry(), NOW0 + 30 minutes + 5 + 3);
     }
 
     function test_no_capacity_at_all_emits_failure_and_keeps_attempt() public {
@@ -127,7 +127,7 @@ contract ScheduleTest is Base {
         emit Books(NOW0 / 1 days, FEE - (FEE * 6000) / 10_000, (FEE * 6000) / 10_000, 0, 0, 1, 0);
         esc.checkpoint();
         assertEq(hss.lastTo(), address(esc));
-        assertEq(hss.lastExpiry(), NOW0 + 1 days);
+        assertEq(hss.lastExpiry(), NOW0 + 1 days + 5);
         assertEq(hss.lastData(), abi.encodeCall(esc.checkpoint, ()));
         assertEq(esc.nextCheckpointAt(), NOW0 + 1 days);
     }
@@ -162,7 +162,7 @@ contract ScheduleTest is Base {
         vm.warp(NOW0 + 1 days + 5 hours); // late, nobody scheduled it
         vm.prank(bob);
         esc.checkpoint();
-        assertEq(hss.lastExpiry(), NOW0 + 1 days + 5 hours + 1 days);
+        assertEq(hss.lastExpiry(), NOW0 + 1 days + 5 hours + 1 days + 5);
     }
 
     function test_checkpoint_without_auto_schedule_only_emits() public {
@@ -188,7 +188,7 @@ contract ScheduleTest is Base {
         p.checkpointPeriod = 180;
         esc = new CrashTestEscrow(p);
         esc.checkpoint();
-        assertEq(hss.lastExpiry(), NOW0 + 180);
+        assertEq(hss.lastExpiry(), NOW0 + 180 + 5);
         vm.warp(NOW0 + 180);
         esc.checkpoint();
         assertEq(hss.calls(), 2);
@@ -227,7 +227,7 @@ contract ScheduleTest is Base {
         _onAttempt();
         _attempt(alice, "x");
         assertEq(hss.calls(), 1);
-        assertEq(hss.lastExpiry(), NOW0 + 30 minutes);
+        assertEq(hss.lastExpiry(), NOW0 + 30 minutes + 5);
         assertEq(esc.expirySchedule(0), address(0xAB01));
     }
 
