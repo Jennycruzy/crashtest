@@ -66,7 +66,8 @@ abstract contract Base is Test {
             maxSlippageBps: 300,
             refundDelay: 30 minutes,
             maxTextBytes: 280,
-            autoCheckpoint: auto_
+            autoCheckpoint: auto_,
+            checkpointPeriod: 1 days
         });
     }
 

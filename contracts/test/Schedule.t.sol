@@ -182,4 +182,37 @@ contract ScheduleTest is Base {
         emit Books(NOW0 / 1 days, FEE - (FEE * 6000) / 10_000, (FEE * 6000) / 10_000, 50_000, 50_000 * RATE, 1, 0);
         esc.checkpoint();
     }
+
+    function test_checkpoint_period_is_configurable() public {
+        CrashTestEscrow.Params memory p = _params(true);
+        p.checkpointPeriod = 180;
+        esc = new CrashTestEscrow(p);
+        esc.checkpoint();
+        assertEq(hss.lastExpiry(), NOW0 + 180);
+        vm.warp(NOW0 + 180);
+        esc.checkpoint();
+        assertEq(hss.calls(), 2);
+    }
+
+    function test_owner_can_switch_auto_checkpoint_off() public {
+        _auto();
+        esc.checkpoint();
+        assertEq(hss.calls(), 1);
+        vm.prank(owner);
+        esc.setAutoCheckpoint(false);
+        vm.warp(NOW0 + 1 days);
+        esc.checkpoint(); // what the last scheduled run does: books are emitted, nothing new is scheduled
+        assertEq(hss.calls(), 1);
+        vm.prank(owner);
+        esc.setAutoCheckpoint(true);
+        vm.warp(NOW0 + 2 days);
+        esc.checkpoint();
+        assertEq(hss.calls(), 2);
+    }
+
+    function test_only_owner_switches_auto_checkpoint() public {
+        vm.prank(alice);
+        vm.expectRevert(CrashTestEscrow.NotOwner.selector);
+        esc.setAutoCheckpoint(true);
+    }
 }

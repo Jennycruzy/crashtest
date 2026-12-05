@@ -50,6 +50,11 @@ contract MockFeed is IFeed {
         ids.push(id);
     }
 
+    /// Lets a lab deployment rewrite a round so rule scenarios can be replayed.
+    function update(uint80 id, int256 ans, uint256 upd) external {
+        rounds[id] = R(ans, upd);
+    }
+
     function count() external view returns (uint256) {
         return ids.length;
     }

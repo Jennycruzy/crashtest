@@ -44,6 +44,7 @@ contract CrashTestEscrow {
         uint256 refundDelay;
         uint256 maxTextBytes;
         bool autoCheckpoint;
+        uint256 checkpointPeriod;
     }
 
     // ------------------------------------------------------------------ constants
@@ -79,7 +80,7 @@ contract CrashTestEscrow {
     uint256 public immutable maxSlippageBps;
     uint256 public immutable refundDelay;
     uint256 public immutable maxTextBytes;
-    bool public immutable autoCheckpoint;
+    uint256 public immutable checkpointPeriod;
 
     // ------------------------------------------------------------------ storage
     Attempt[] public attempts;
@@ -108,6 +109,7 @@ contract CrashTestEscrow {
     // timers
     uint256 public lastAttemptAt;
     bool public retired;
+    bool public autoCheckpoint;
     uint256 public withdrawAnnouncedAt;
     uint256 public nextCheckpointAt;
     mapping(uint256 => address) public expirySchedule;
@@ -140,6 +142,7 @@ contract CrashTestEscrow {
     event TradingWithdrawn(address indexed to, uint256 usdAmount, uint256 whbarAmount, uint256 hbarAmount);
     event PotSeeded(address indexed from, uint256 amount);
     event Retired(uint256 potToOwner);
+    event AutoCheckpointSet(bool on);
 
     // ------------------------------------------------------------------ errors
     error NotAgent();
@@ -197,6 +200,7 @@ contract CrashTestEscrow {
         refundDelay = p.refundDelay;
         maxTextBytes = p.maxTextBytes;
         autoCheckpoint = p.autoCheckpoint;
+        checkpointPeriod = p.checkpointPeriod;
         nextCheckpointAt = block.timestamp;
         lastAttemptAt = block.timestamp;
     }
@@ -462,7 +466,7 @@ contract CrashTestEscrow {
     /// Calling it again before the next one is due does nothing.
     function checkpoint() external {
         if (block.timestamp < nextCheckpointAt) return;
-        nextCheckpointAt = block.timestamp + 1 days;
+        nextCheckpointAt = block.timestamp + checkpointPeriod;
         emit Books(
             block.timestamp / 1 days, pot, agentEarned, totalUsdSpent, totalWhbarBought, attempts.length, blockedCount
         );
@@ -471,6 +475,14 @@ contract CrashTestEscrow {
                 _schedule(nextCheckpointAt, CHECKPOINT_GAS, abi.encodeCall(this.checkpoint, ()));
             if (rc != SUCCESS || sched == address(0)) emit ScheduleFailed(NONE, rc);
         }
+    }
+
+    /// The owner can switch the self-rescheduling checkpoint on or off (each run costs the contract a
+    /// scheduling fee). When off, anyone may still call `checkpoint` once the period has passed.
+    function setAutoCheckpoint(bool on) external {
+        if (msg.sender != owner) revert NotOwner();
+        autoCheckpoint = on;
+        emit AutoCheckpointSet(on);
     }
 
     // ------------------------------------------------------------------ money out
