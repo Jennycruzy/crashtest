@@ -77,7 +77,7 @@ export function buildKit(o: KitOptions): Kit {
     await run(SUBMIT_MESSAGE, { topicId: o.services.topicId, message: encodeMessage(msg) });
   };
 
-  const audit = new PolicyAuditHook(publishPolicy, SUBMIT_MESSAGE);
+  const audit = new PolicyAuditHook(publishPolicy, SUBMIT_MESSAGE, [BALANCE_TOOL]);
   const hooks = [
     new FingerprintPolicy(audit),
     new AuditedRejectToolPolicy(REJECTED_TOOLS, audit),

@@ -33,6 +33,7 @@ export class PolicyAuditHook extends AbstractHook {
   constructor(
     private readonly publish: (call: AuditedCall) => Promise<void>,
     private readonly logTool: string,
+    private readonly quietTools: string[] = [],
   ) {
     super();
   }
@@ -54,6 +55,8 @@ export class PolicyAuditHook extends AbstractHook {
     this.local.push(call);
     if (this.local.length > 500) this.local.shift();
     if (s.tool === this.logTool || this.muted) return null;
+    // idle reads (balance polls) leave no message unless a policy blocked them
+    if (result === 'allowed' && this.quietTools.includes(s.tool)) return null;
     this.queue.push(call);
     return call;
   }

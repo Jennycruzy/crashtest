@@ -88,6 +88,16 @@ describe('Agent Kit policies', () => {
     for (const m of sent) expect(LogMessage.safeParse(JSON.parse(m.message)).success).toBe(true);
   });
 
+  it('an idle balance read posts nothing, a blocked one is recorded', async () => {
+    const { kit, sent } = setup();
+    for (let i = 0; i < 3; i++) await kit.call('get_hbar_balance_query_tool', { accountId: '0.0.1' });
+    expect(sent).toHaveLength(0);
+    const blocked = setup({}, 'a'.repeat(64));
+    await blocked.kit.call('get_hbar_balance_query_tool', { accountId: '0.0.1' });
+    // under a wrong fingerprint even the log write is refused, so the block stays in the local record
+    expect(blocked.kit.audit.local.at(-1)?.result).toBe('blocked');
+  });
+
   it('market buys are capped in size and count, and a block is logged', async () => {
     const { kit, sent, buys, setMarket } = setup();
     const big = await kit.call('escrow_buy', { attemptId: 'none', usd6: '200000', source: 'market' });
