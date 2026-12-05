@@ -26,7 +26,7 @@ export async function payFromSpendingAccount(hirerKey: string, hirerAccountId: s
   try {
     const tx = await new ContractExecuteTransaction()
       .setContractId(ContractId.fromString(contractId))
-      .setGas(200_000)
+      .setGas(80_000)
       .setFunction('pay', new ContractFunctionParameters().addAddress(to).addUint256(Number(amountTinybars)))
       .execute(client);
     await tx.getReceipt(client);
