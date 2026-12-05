@@ -1,8 +1,11 @@
 /**
  * Deploys and sets up one agent escrow on Hedera testnet.
  *
- *   tsx src/deploy-escrow.ts deploy <plain|holdfast>
- *   tsx src/deploy-escrow.ts setup  <plain|holdfast> <floatHbar> <potHbar> <tusd>
+ *   tsx src/deploy-escrow.ts labfeed lab
+ *   tsx src/deploy-escrow.ts deploy <plain|holdfast|lab>
+ *   tsx src/deploy-escrow.ts setup  <plain|holdfast|lab> <floatHbar> <potHbar> <tusd>
+ *
+ * `lab` is a scenario escrow on a feed we control, used to replay every rule on testnet.
  *
  * Addresses are recorded in deployments/hedera-testnet.json.
  */
@@ -22,17 +25,25 @@ const dep: any = JSON.parse(readFileSync(depPath, 'utf8'));
 const save = () => writeFileSync(depPath, JSON.stringify(dep, null, 2) + '\n');
 
 const [cmd, name] = process.argv.slice(2);
-if (!name || !['plain', 'holdfast'].includes(name)) throw new Error('name must be plain or holdfast');
-const agentEnv = loadEnv(`/etc/crashtest/agent-${name}-testnet.env`);
+if (!name || !['plain', 'holdfast', 'lab'].includes(name)) throw new Error('name must be plain or holdfast');
+const lab = name === 'lab';
+const agentEnv = loadEnv(`/etc/crashtest/agent-${lab ? 'plain' : name}-testnet.env`);
 const art = readArtifact(join(repo, 'contracts', 'out', 'CrashTestEscrow.sol', 'CrashTestEscrow.json'));
 const wallet = walletFromEnv('/etc/crashtest/operator-testnet.env');
 
 dep.escrows ??= {};
 
-if (cmd === 'deploy') {
+if (cmd === 'labfeed') {
+  const f = readArtifact(join(repo, 'contracts', 'out', 'Mocks.sol', 'MockFeed.json'));
+  const c = await new ethers.ContractFactory(f.abi, f.bytecode, wallet).deploy({ gasLimit: 1_500_000 });
+  const rc = await c.deploymentTransaction()!.wait();
+  dep.lab = { ...(dep.lab ?? {}), feed: await c.getAddress(), feedDeployTx: rc!.hash };
+  save();
+  console.log('lab feed', dep.lab.feed);
+} else if (cmd === 'deploy') {
   if (dep.escrows[name]) throw new Error(`${name} already deployed`);
   const params = {
-    feed: dep.contracts.chainlinkHbarUsd,
+    feed: lab ? dep.lab.feed : dep.contracts.chainlinkHbarUsd,
     router: idToEvm(dep.contracts.saucerSwapV1Router),
     usd: dep.tUSD.evm,
     whbar: idToEvm(dep.contracts.whbar),
@@ -45,9 +56,10 @@ if (cmd === 'deploy') {
     jumpWindow: 3600n,
     dailyBudgetUsd6: 500_000n, // 0.5 tUSD, sized to the testnet pool
     maxSlippageBps: 300n,
-    refundDelay: 1800n,
+    refundDelay: lab ? 120n : 1800n,
     maxTextBytes: 280n,
     autoCheckpoint: true,
+    checkpointPeriod: lab ? 180n : 86_400n,
   };
   const factory = new ethers.ContractFactory(art.abi, art.bytecode, wallet);
   const c = await factory.deploy(params, { gasLimit: Number(process.env.GAS ?? 5_000_000) });
