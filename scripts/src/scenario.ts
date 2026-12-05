@@ -105,6 +105,16 @@ if (mode === 'lab-feed') {
   await (await (feed as any).add(id++, price(POOL), now - 5400n, { gasLimit: 200000 })).wait(); // hour mark
   await (await (feed as any).add(id++, price(POOL), now, { gasLimit: 200000 })).wait(); // latest
   console.log('lab feed rounds added', String(BASE), 'to', String(id - 1n));
+} else if (mode === 'lab-market-prep') {
+  // fresh rounds for today: seven midnight prices at 0.05, then the pool price an hour ago and now
+  const feed = new ethers.Contract(dep.lab.feed, feedArt.abi, operator);
+  const now = BigInt((await provider.getBlock('latest'))!.timestamp);
+  const today = now / 86400n;
+  let id = BASE + 100n + BigInt(process.env.PREP_N ?? 0) * 20n;
+  for (let i = 6n; i >= 0n; i--) await (await (feed as any).add(id++, price(0.05), (today - i) * 86400n - 3600n, { gasLimit: 200000 })).wait();
+  await (await (feed as any).add(id++, price(POOL), now - 5400n, { gasLimit: 200000 })).wait();
+  await (await (feed as any).add(id++, price(POOL), now, { gasLimit: 200000 })).wait();
+  console.log('lab market rounds added up to', String(id - 1n));
 } else if (mode === 'lab-rules') {
   const feed = new ethers.Contract(dep.lab.feed, feedArt.abi, operator);
   const esc = new ethers.Contract(dep.escrows.lab.address, art.abi, operator);

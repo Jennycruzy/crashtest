@@ -56,6 +56,9 @@ importers:
       '@hashgraph/sdk':
         specifier: ^2.81.0
         version: 2.81.0(bn.js@5.2.5)(react-native@0.88.1(@babel/core@7.29.17)(react@19.3.1))
+      '@hiero-ledger/sdk':
+        specifier: 2.91.0
+        version: 2.91.0
       ethers:
         specifier: ^6.13.0
         version: 6.17.0
