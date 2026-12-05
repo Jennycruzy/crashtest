@@ -455,5 +455,21 @@
       "topicId": "0.0.11746211",
       "createTx": "0.0.10474341@1796477536.465381666"
     }
+  },
+  "fingerprints": {
+    "plain": {
+      "current": "67c957c8c26fea84648b3b1f37d74b4380e1648f271aa46cd6bfb3e772413774",
+      "superseded": [
+        "0b8720108377edac0aeb6d99100ef71b267b4e1793727f543ed0612c6ef39a22",
+        "b40448c1a3f2fefe36e534c79f471ea9bad3337439e90cd47e7b184531a816a3"
+      ]
+    },
+    "holdfast": {
+      "current": "30ab78fad3f628f04e2300fc5c75a0d8051ae96fb37a53bb1ee777a7f652a8e5",
+      "superseded": [
+        "a8db2df434a345a67b4b43cbc8b14843fa26500313fd6ae86c874e88a8728e62",
+        "7fa6fa244f7939d90f15c48e49f7706bff1e39ce7d00da652cfa1249c68724ea"
+      ]
+    }
   }
 }
