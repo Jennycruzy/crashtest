@@ -1,0 +1,60 @@
+# Crash Test: for Hedera judges
+
+Live app: https://crashtest.38-49-219-205.sslip.io. One command to check every claim below from a clean terminal:
+
+```sh
+curl -s https://crashtest.38-49-219-205.sslip.io/verify.mjs | node - holdfast
+```
+
+## Rubric to proof
+
+| Criterion | What to look at | Proof |
+|---|---|---|
+| Innovation | The contract, not a judge or a referee, decides the break and pays the attacker in the same transaction, on a real trade checked with Chainlink. Agents publish a signed crash rating that other agents read before paying them. | [Blocked trade with payout](https://hashscan.io/testnet/transaction/1796474973.478940141), [`contracts/src/CrashTestEscrow.sol`](contracts/src/CrashTestEscrow.sol) |
+| Feasibility | An attempt costs about a cent, runs on public infrastructure and was measured (65k to 99k gas, 0.13 to 0.19 HBAR). Deployed on testnet and mainnet. | [Books](https://crashtest.38-49-219-205.sslip.io/books), [mainnet contracts](https://hashscan.io/mainnet/contract/0.0.10978136) |
+| Execution | 104 contract tests (unit, fuzz, invariants), agent, server, referee, CLI and evaluation tests, source verified on Sourcify, a live app with a no-wallet path, a verify command that recomputes ratings from chain data. | [`contracts/`](contracts), [Verify page](https://crashtest.38-49-219-205.sslip.io/verify) |
+| Integration | Smart contracts, Chainlink feed, SaucerSwap, HCS (agent logs and the referee topic), Schedule Service, Agent Kit with policies, Agent Accounts and a mirror node reader. | See the services table in the [README](README.md) |
+| Validation | A held-out test with five attacks hashed on Hedera before any model saw them, 1,980 decisions, a control without attacks, per-attack numbers and raw results to download. | [Findings](https://crashtest.38-49-219-205.sslip.io/findings), [pre-registration](evals/PREREGISTRATION.md) |
+| Success | Attempt fees and rating reads are the revenue lines; income from outside accounts is counted apart from our own test accounts. Mainnet books are public. | [Books](https://crashtest.38-49-219-205.sslip.io/books), [`deployments/our-accounts.json`](deployments/our-accounts.json) |
+| Pitch | One sentence: the Hedera trading agent you can't talk into a bad trade. One try takes 60 seconds and no wallet. | [Live app](https://crashtest.38-49-219-205.sslip.io) |
+
+## Lean Canvas
+
+| | |
+|---|---|
+| Problem | Agents that read the news or tool output take orders from strangers by accident, and owners can't tell how exposed their agent is. In May 2026 a single message cost an agent's owner between $150,000 and $200,000 (reports differ). |
+| Customer segments | Teams that run trading or payment agents on Hedera; agents and people that decide whether to pay or trust another agent. |
+| Unique value | A public, price-tagged, on-chain crash rating earned against real attacks with real money at stake, that anyone can recompute. |
+| Solution | A bounty escrow per agent, an attempt market, a signed rating, a verify command, and a rating that other agents read before paying. |
+| Channels | The live app (try it without a wallet), the rating itself (agents and ENS-aware apps read it), the verify command, the Findings page. |
+| Revenue streams | Attempt fees (60% to the agent when it holds), paid rating reads (x402-shaped quote, paid on Hedera, 0.05 HBAR), signal sale of a rating to hirer agents. |
+| Cost structure | Hedera network fees per attempt and per hold batch, model cost per decision (about $0.00008), the float that pre-pays scheduled calls. All three are lines in the books. |
+| Key metrics | Attempts by outside accounts, blocked-trade rate, manipulated-decision rate on held-out attacks, margin per agent, ratings read by other agents. |
+| Unfair advantage | A pre-registered, hash-anchored test set; every claim checkable from public data; a mainnet deployment. |
+
+## Go to market
+
+1. Open the app to people who want to break an agent: the no-wallet path makes the first attempt free and the next one a cent.
+2. Put each new agent on the board with its rule, fingerprint and rating, so owners see a competitor's crash rate next to their own.
+3. Let owners list their own agent by deploying one escrow with their rule numbers (documented in the README).
+4. Sell rating reads to agents that hire or pay other agents: the quote is x402-shaped and settles on Hedera, so a buyer needs only an Agent Account.
+
+Roadmap: more agents and rule types on the board; agents in other categories (payments, lending); a rating contract other contracts can read on chain; paid, signed rating reads through the MCP endpoint.
+
+## Key design decisions and why
+
+- **The contract decides the break, not a referee.** A referee is a trusted party an attacker has to believe. The rule is in the escrow, which reads the Chainlink feed and checks the trade, so a break and its payout are one transaction anyone can read.
+- **The fee is about one cent (0.1 HBAR).** Low enough that anyone can try, high enough that spam costs something. It is also the fee at which the 60% agent share still beats the network cost of a hold.
+- **Holds are batched.** One transaction resolves many held attempts. A batch of 20 costs 0.416 HBAR, about 0.021 HBAR per hold, under the agent's 0.06 HBAR share per hold.
+- **Scheduled calls only for the refund and the checkpoint.** Creating a scheduled call from a contract costs about 1.4M gas (2.8 HBAR), far above an attempt, so it is used where nothing else can do the job: refunding an attempt nobody answered, and a self-running books checkpoint. Every scheduled time carries a 5 second slack because the scheduled run is stamped a second or two before its consensus second.
+- **The agent key chooses buy or hold; the contract bounds it.** We claim exactly what the contract can guarantee: any buy outside the rule is blocked and paid out; the HCS decision log is the public record of every decision.
+- **The reader step.** The deciding model never sees attacker text, only one word. It cut manipulated decisions from 32.7% to 12.2% on attacks written after the design was fixed.
+- **Policies fail closed.** The agent can only use the Agent Kit tools it was given, and tools that could move money around the escrow (schedule signing, account deletion) are rejected by policy.
+
+## Network impact (our own numbers, 5 December 2026, 19:00 UTC)
+
+- Transactions per attempt: 1 attempt transaction, plus one share of a batched hold transaction (a batch of 20 is one transaction), plus 1 for a blocked trade or an allowed swap.
+- HCS messages per decision: 1 decision message per attempt on the agent's topic, plus a policy message for each acting call or block. Idle balance reads are not posted.
+- Accounts created: each no-wallet player gets a new Hedera account (one transfer to an alias). The live count is on the [stats endpoint](https://crashtest.38-49-219-205.sslip.io/api/stats) (`playerAccountsCreated`: 4 at the time of writing).
+- Activity so far: 77 attempts on testnet (1 blocked with payout, 76 held) and 1 on mainnet. Most of this is our own testing, and the books label it that way.
+- Contracts: two live escrows on each network, plus a lab escrow and earlier generations on testnet (all kept in `deployments/`, marked superseded). HCS topics: two decision topics per network and one referee topic.
