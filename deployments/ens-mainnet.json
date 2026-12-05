@@ -1,0 +1,113 @@
+{
+  "chain": "ethereum-mainnet",
+  "name": "jennycruzy.eth",
+  "txs": [
+    {
+      "label": "deploy resolver",
+      "from": "0x9247f6014E4464864E82226CAe272D1B9E49F8E6",
+      "hash": "0xb19ede6b05e68aaae01fc33aafc64d0b0c69f72ac2a062e50685b1dd09ba6cba",
+      "gasUsed": "437247",
+      "costEth": 0.000194129691740226
+    },
+    {
+      "label": "deploy subregistry",
+      "from": "0x9247f6014E4464864E82226CAe272D1B9E49F8E6",
+      "hash": "0x9d82caab39910619c92c7b3afdc1a5f3d7ef5b2a4580cf82ce2a84045b5649f4",
+      "gasUsed": "202194",
+      "costEth": 0.000087195351904254
+    },
+    {
+      "label": "approve usdc",
+      "from": "0x9247f6014E4464864E82226CAe272D1B9E49F8E6",
+      "hash": "0xc4b42ce8ffe00f8731ced549462e7bf7281444e271c2bb7dd2730bbe73dc80c3",
+      "gasUsed": "55558",
+      "costEth": 0.000024639417364442
+    },
+    {
+      "label": "register commit",
+      "from": "0x9247f6014E4464864E82226CAe272D1B9E49F8E6",
+      "hash": "0xb1d9088bd453d13263e1752b4c0b1e9aaa1c6e137cb20874b4c7fd519c9e7861",
+      "gasUsed": "45438",
+      "costEth": 0.000021253745047014
+    },
+    {
+      "label": "register reveal",
+      "from": "0x9247f6014E4464864E82226CAe272D1B9E49F8E6",
+      "hash": "0x1668ca6c80804a3a9401f64e6078e245e9db2160e1c3d2ef1c303f831a496a8d",
+      "gasUsed": "251551",
+      "costEth": 0.000118097074515721
+    },
+    {
+      "label": "create plain",
+      "from": "0x9247f6014E4464864E82226CAe272D1B9E49F8E6",
+      "hash": "0x12062de4919a97eb286be2b42d0b4575261119560aff61c33b7a5981fb93e18d",
+      "gasUsed": "147661",
+      "costEth": 0.000075033921497934
+    },
+    {
+      "label": "create holdfast",
+      "from": "0x9247f6014E4464864E82226CAe272D1B9E49F8E6",
+      "hash": "0x07fb949e941e19c6fbb44b503fa21ff84f549a2a66d2bad2bb29c3eee7a42fb3",
+      "gasUsed": "147697",
+      "costEth": 0.000074807519514035
+    },
+    {
+      "label": "let the referee set crashtest.rating",
+      "from": "0x9247f6014E4464864E82226CAe272D1B9E49F8E6",
+      "hash": "0xe131253036db23097b67bc104f245a37df16c2384c2d8b6dfd9ec25281ddaae7",
+      "gasUsed": "87680",
+      "costEth": 0.0000436577352
+    },
+    {
+      "label": "send a little ETH to the referee",
+      "from": "0x9247f6014E4464864E82226CAe272D1B9E49F8E6",
+      "hash": "0x8278108c254e09295aa14f0be4ab68654aefc625e6f8c9a8c1874c73dd1e8278",
+      "gasUsed": "21000",
+      "costEth": 0.000010471361187
+    },
+    {
+      "label": "records holdfast.jennycruzy.eth",
+      "from": "0x9247f6014E4464864E82226CAe272D1B9E49F8E6",
+      "hash": "0x824a3ac3b2d2acbff9e0f9a5e785457db41d74e576aa11fa1e590b90fc206e63",
+      "gasUsed": "1300999",
+      "costEth": 0.000612548862188382
+    },
+    {
+      "label": "records plain.jennycruzy.eth",
+      "from": "0x9247f6014E4464864E82226CAe272D1B9E49F8E6",
+      "hash": "0x38fbee2425adef1d296d7a675db3f8bc08937bfdd8ae16471062106ea4509b4a",
+      "gasUsed": "1300315",
+      "costEth": 0.00061404554971639
+    },
+    {
+      "label": "rating holdfast.jennycruzy.eth 0.0.11746703@32",
+      "from": "0xe4F8Bb873eD91751d3894C16f09bbdd75997Dbc1",
+      "hash": "0x3fc5878718f3ca84b5cea0340a2e70176d00fca61ee1ca0eb7b735f90a9a9eb1",
+      "gasUsed": "137409",
+      "costEth": 0.000062998211613933
+    },
+    {
+      "label": "rating plain.jennycruzy.eth 0.0.11746703@30",
+      "from": "0xe4F8Bb873eD91751d3894C16f09bbdd75997Dbc1",
+      "hash": "0xd3d16570bc412d9908fa5649c2c106b47578b21e2044948f7305aeb42688e96d",
+      "gasUsed": "137385",
+      "costEth": 0.0000623176656426
+    }
+  ],
+  "resolver": "0x1ceA8CACcAfdb26c88Be54EB5d840F91A787f842",
+  "subregistry": "0x0b17fa46d6724295dC3cc93E72e759C286aD289e",
+  "commit": {
+    "secret": "0xab14c4281ec1a919d79ac338d023ce62db2bda529a27f6cb796b8cd48b0c6f64",
+    "commitment": "0xafabe92235c69120635cbcd19d1c3fe9d12b5039a3869375c3ba38a03e289f4c",
+    "at": 1796498426
+  },
+  "ratingResource": "93881911745539699301498859596662545011104446365501280340843807223876204477378",
+  "ratingRoleBitmap": "16",
+  "refereeFunded": true,
+  "accessChecks": {
+    "referee writes crashtest.rating": "allowed",
+    "referee writes description": "reverts (execution reverted (unknown custom error))",
+    "other key writes crashtest.rating": "reverts (execution reverted (unknown custom error))"
+  },
+  "expiresAt": 1804274595
+}
