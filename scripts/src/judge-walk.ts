@@ -55,6 +55,17 @@ for (const [path, text] of [
   );
   await page.screenshot({ path: `${out}/page${path.replace(/\//g, '-')}.png`, fullPage: true });
 }
+await page.goto(base + '/hire', { waitUntil: 'networkidle' });
+await page.click('text=Run the hirer now');
+await page.waitForSelector('text=See the payment on HashScan', { timeout: 180_000 }).then(
+  async () => {
+    const href = await page.locator('a:has-text("See the payment on HashScan")').first().getAttribute('href');
+    const stepLink = await page.locator('a:has-text("link")').filter({ hasText: /^link$/ }).count();
+    check(!!href && href.includes('hashscan.io/testnet/transaction/') && stepLink > 0, 'the hirer pays the quote and the payment step links to HashScan');
+    await page.screenshot({ path: `${out}/page-hire-paid.png`, fullPage: true });
+  },
+  () => check(false, 'the hirer did not show a payment within 3 minutes'),
+);
 await page.goto(base + '/verify', { waitUntil: 'networkidle' });
 await page.click('text=Run the check in the browser');
 await page.waitForSelector('text=RESULT: PASS', { timeout: 120_000 }).then(
