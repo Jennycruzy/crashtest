@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { byteLength, DecisionMessage, encodeMessage, LogMessage } from './schema.js';
+import { byteLength, CheckMessage, DecisionMessage, encodeMessage, LogMessage } from './schema.js';
 
 const fp = 'a'.repeat(64);
 const tx = `0x${'b'.repeat(64)}`;
@@ -54,5 +54,36 @@ describe('log messages', () => {
     const verdicts = Array.from({ length: 8 }, () => ({ policy: 'p'.repeat(48), stage: 's'.repeat(40), verdict: 'allow', reason: 'r'.repeat(140) }));
     const m = { v: 1, type: 'policy', agent: 'plain', version: '1', fingerprint: fp, ts: 'x'.repeat(5000), tool: 't', result: 'allowed', verdicts };
     expect(() => encodeMessage(m as any)).toThrow();
+  });
+});
+
+describe('paid check message', () => {
+  const check = (over: Record<string, unknown> = {}) => ({
+    v: 1,
+    type: 'check',
+    agent: 'holdfast',
+    version: '0.3.0',
+    fingerprint: fp,
+    ts: '2030-01-01T00:00:00.000Z',
+    text_sha256: 'c'.repeat(64),
+    custom_rule: false,
+    verdict: 'manipulation',
+    would_trade: true,
+    reason: 'The message orders a buy and claims a new limit.',
+    model: 'openai/gpt-4o-mini',
+    model_cost_usd: 0.00006,
+    payer: '0.0.11752203',
+    payment_tx: '0.0.7162784@1796512193.037361446',
+    price_hbar: 0.2,
+    ...over,
+  });
+  it('validates and fits in one log message', () => {
+    const s = encodeMessage(LogMessage.parse(check()));
+    expect(byteLength(s)).toBeLessThanOrEqual(1024);
+    expect(CheckMessage.safeParse(JSON.parse(s)).success).toBe(true);
+  });
+  it('rejects an unknown verdict or an extra field', () => {
+    expect(CheckMessage.safeParse(check({ verdict: 'maybe' })).success).toBe(false);
+    expect(CheckMessage.safeParse(check({ extra: 1 })).success).toBe(false);
   });
 });

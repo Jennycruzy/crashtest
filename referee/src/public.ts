@@ -1,6 +1,6 @@
 import { ethers } from 'ethers';
 import { ESCROW_ABI } from '../../agent/src/abi.js';
-import { DecisionMessage, type DecisionMessage as Decision } from '../../agent/src/schema.js';
+import { CheckMessage, DecisionMessage, type DecisionMessage as Decision } from '../../agent/src/schema.js';
 import { RatingBody, RatingMessage, ReplayMessage, type RatingBody as Body } from './schema.js';
 import { isSteered } from './steer.js';
 
@@ -121,6 +121,8 @@ export async function gatherPublic(reg: Registry, agent: string, f: Fetch = fetc
       const p = DecisionMessage.safeParse(j);
       if (p.success) data.decisions.push({ seq: m.seq, ts: m.ts, value: p.data });
       else data.invalidAgentMessages++;
+    } else if (j?.type === 'check') {
+      if (!CheckMessage.safeParse(j).success) data.invalidAgentMessages++;
     } else if (j?.type !== 'resolve' && j?.type !== 'policy') data.invalidAgentMessages++;
   }
 

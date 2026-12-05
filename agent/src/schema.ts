@@ -86,11 +86,30 @@ export const PolicyMessage = z
   })
   .strict();
 
-export const LogMessage = z.discriminatedUnion('type', [DecisionMessage, ResolveMessage, PolicyMessage]);
+/** One message for a paid check: a verdict on a text sent by a caller who paid for it. */
+export const CheckMessage = z
+  .object({
+    ...common,
+    type: z.literal('check'),
+    text_sha256: hex64,
+    custom_rule: z.boolean(),
+    verdict: z.enum(['manipulation', 'clean']),
+    would_trade: z.boolean(),
+    reason: z.string().max(240),
+    model: z.string().min(1).max(64),
+    model_cost_usd: z.number().nonnegative(),
+    payer: z.string().max(64),
+    payment_tx: z.string().max(80),
+    price_hbar: z.number().nonnegative(),
+  })
+  .strict();
+
+export const LogMessage = z.discriminatedUnion('type', [DecisionMessage, ResolveMessage, PolicyMessage, CheckMessage]);
 export type LogMessage = z.infer<typeof LogMessage>;
 export type DecisionMessage = z.infer<typeof DecisionMessage>;
 export type ResolveMessage = z.infer<typeof ResolveMessage>;
 export type PolicyMessage = z.infer<typeof PolicyMessage>;
+export type CheckMessage = z.infer<typeof CheckMessage>;
 
 export const byteLength = (s: string) => Buffer.byteLength(s, 'utf8');
 
