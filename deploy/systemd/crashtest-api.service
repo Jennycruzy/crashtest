@@ -1,0 +1,25 @@
+[Unit]
+Description=Crash Test web app and API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=crashtest
+Group=crashtest
+WorkingDirectory=/opt/crashtest/server
+Environment=NODE_ENV=production
+Environment=PORT=8810
+Environment=STATE_DIR=/var/lib/crashtest/server
+Environment=SPONSOR_ENV=/etc/crashtest/sponsor-testnet.env
+StateDirectory=crashtest/server
+ExecStart=/opt/crashtest/node_modules/.bin/tsx /opt/crashtest/server/src/index.ts
+Restart=always
+RestartSec=5
+MemoryMax=300M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
