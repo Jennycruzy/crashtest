@@ -1,10 +1,17 @@
 {
   "name": "@crashtest/referee",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "start": "tsx src/main.ts run",
+    "once": "tsx src/main.ts once"
+  },
+  "dependencies": {
+    "@hiero-ledger/sdk": "2.91.0",
+    "ethers": "^6.13.0",
+    "zod": "4.6.7"
   }
 }
