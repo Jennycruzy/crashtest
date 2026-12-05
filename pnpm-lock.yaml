@@ -87,6 +87,9 @@ importers:
 
   server:
     dependencies:
+      '@hashgraph/sdk':
+        specifier: ^2.81.0
+        version: 2.81.0(bn.js@5.2.5)(react-native@0.88.1(@babel/core@7.29.17)(@types/react@19.3.3)(react@19.3.1))
       '@hono/node-server':
         specifier: ^1.13.7
         version: 1.19.19(hono@4.13.23)

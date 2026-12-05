@@ -7,6 +7,7 @@ import { readEns, ensNameOf } from './ens.js';
 import { allMessages } from './topics.js';
 import { mirrorGet } from './mirror.js';
 import { AgentAccountsMcp, payFromAgentAccount } from './agentaccount.js';
+import { payFromSpendingAccount, agentAccountUnavailable } from './spending.js';
 
 export interface Step {
   step: string;
@@ -74,6 +75,7 @@ export async function verifyPayment(txId: string, payTo: string, amount: bigint,
     if (tr.account === payTo && Number(tr.amount) > 0) got += BigInt(tr.amount);
   }
   for (const tr of t.transfers ?? []) if (Number(tr.amount) < 0 && tr.account !== t.node && !['0.0.800', '0.0.801'].includes(tr.account) && !(Number(tr.account.split('.')[2]) < 100)) payer = payer ?? tr.account;
+  if (t.name === 'CONTRACTCALL' && typeof t.transaction_id === 'string') payer = t.transaction_id.split('-')[0] ?? payer; // a contract call is paid for by the account that sent it
   return got >= amount ? { ok: true, payer, reason: 'paid' } : { ok: false, payer, reason: `received ${got} tinybars, quote is ${amount}` };
 }
 
@@ -95,6 +97,46 @@ export async function ratingOf(dep: Deployments, agent: string): Promise<{ msg: 
     ok = false;
   }
   return { ...last, signerOk: ok };
+}
+
+export interface PayImpl {
+  agentAccount: (key: string, payTo: string, amount: bigint) => Promise<{ txId: string; label: string }>;
+  spending: typeof payFromSpendingAccount;
+}
+
+const realPay: PayImpl = {
+  agentAccount: async (key, payTo, amount) => {
+    const mcp = new AgentAccountsMcp();
+    await mcp.init();
+    const p = await payFromAgentAccount(mcp, key, payTo, amount);
+    return { txId: p.txId, label: String(p.nickname ?? p.mandateId) };
+  },
+  spending: payFromSpendingAccount,
+};
+
+const hbarText = (tinybars: string) => `${Number(tinybars) / 1e8} HBAR`;
+
+/**
+ * Pays the quote. A Hedera Agent Account is used when one authorises the hirer key; otherwise the hirer pays from its
+ * on-chain spending account, whose contract enforces the caps and the allowlist.
+ */
+export async function payQuote(dep: Deployments, key: string, payTo: string, amount: bigint, add: (s: Step) => void, impl: PayImpl = realPay): Promise<{ txId: string }> {
+  try {
+    const p = await impl.agentAccount(key, payTo, amount);
+    add({ step: 'Pay from the Hedera Agent Account', ok: true, detail: `agent account "${p.label}" paid within the limits its owner set; transaction ${p.txId}`, link: `https://hashscan.io/testnet/transaction/${p.txId}` });
+    return { txId: p.txId };
+  } catch (e) {
+    const sp = dep.raw.testnet.hirerSpending;
+    if (!sp?.contractId || !agentAccountUnavailable(e)) throw e;
+    const p = await impl.spending(key, sp.hirerAccountId, sp.contractId, payTo, amount);
+    add({
+      step: 'Pay from the hirer\'s spending account',
+      ok: true,
+      detail: `contract ${sp.contractId} on Hedera: at most ${hbarText(sp.perPaymentTinybars)} per payment, ${hbarText(sp.perDayTinybars)} per day, only the two agents; transaction ${p.txId}`,
+      link: p.hashscan,
+    });
+    return { txId: p.txId };
+  }
 }
 
 /** The hirer: reads every agent's record and rating live, verifies, applies its rule, pays one, reads the full report. */
@@ -133,11 +175,8 @@ export async function runHire(dep: Deployments, cfg: HirerConfig, sales: SalesLo
     const req = quote.accepts[0];
     add({ step: 'Receive the 402 quote', ok: true, detail: `${Number(req.amount) / 1e8} HBAR to ${req.payTo} on ${req.network}`, raw: quote });
     if (!cfg.key) throw new Error('the hirer key is not configured');
-    const mcp = new AgentAccountsMcp();
-    await mcp.init();
     const before = Date.now() / 1000 - 5;
-    const paid = await payFromAgentAccount(mcp, cfg.key, req.payTo, BigInt(req.amount));
-    add({ step: 'Pay from the Hedera Agent Account', ok: true, detail: `agent account "${paid.nickname ?? paid.mandateId}" paid within the limits its owner set; transaction ${paid.txId}`, link: `https://hashscan.io/testnet/transaction/${paid.txId}` });
+    const paid = await payQuote(dep, cfg.key, req.payTo, BigInt(req.amount), add);
     res.paid = { txId: paid.txId, hashscan: `https://hashscan.io/testnet/transaction/${paid.txId}`, hbar: Number(req.amount) / 1e8 };
     for (let i = 0; i < 8; i++) {
       const v = await verifyPayment(paid.txId, req.payTo, BigInt(req.amount), before);
