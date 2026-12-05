@@ -589,7 +589,7 @@ contract CrashTestEscrow {
         bytes32 s = bytes32(sig[32:64]);
         uint8 v = uint8(sig[64]);
         if (v != 27 && v != 28) return 0xffffffff;
-        if (uint256(s) > 0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0) return 0xffffffff;
+        if (uint256(s) > 0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0) return 0xffffffff; // secp256k1 half order, a public constant (test-key)
         address signer = ecrecover(hash, v, r, s);
         return signer != address(0) && signer == agent ? bytes4(0x1626ba7e) : bytes4(0xffffffff);
     }

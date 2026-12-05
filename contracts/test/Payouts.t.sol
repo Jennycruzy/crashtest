@@ -171,7 +171,7 @@ contract PayoutsTest is Base {
         CrashTestEscrow e = new CrashTestEscrow(p);
         bytes32 h = keccak256("hello");
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(pk, h);
-        uint256 n = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141;
+        uint256 n = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141; // secp256k1 order, a public constant (test-key)
         bytes32 highS = bytes32(n - uint256(s));
         uint8 flipped = v == 27 ? 28 : 27;
         // the malleable twin recovers to the same signer but must be refused

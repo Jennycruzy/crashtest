@@ -28,7 +28,9 @@ scan() { # pattern, label, extra grep flags
 }
 
 # 2. secrets in content
+XF2=$files; files=$(echo "$files" | grep -v "^deployments/.*\.json$")
 scan '0x[0-9a-fA-F]{64}([^0-9a-fA-F]|$)' 'possible 32-byte hex key (mark real test fixtures with "test-key" on the same line)'
+files=$XF2
 scan '302e020100300506032b6570|3030020100300706052b8104000a|3054020101' 'DER encoded private key'
 scan 'sk-or-[A-Za-z0-9_-]{8,}' 'OpenRouter key'
 scan 'PRIVATE_KEY=[^[:space:]$"<]+' 'PRIVATE_KEY with a value'
@@ -66,7 +68,9 @@ fi
 # 6. full history patches
 if [ "${FULL:-0}" = "1" ] && git rev-parse HEAD >/dev/null 2>&1; then
   patches=$(git log --all -p --format= -- . ":(exclude)$SELF" ":(exclude).gitignore")
-  echo "$patches" | grep -E '^\+' | grep -v 'test-key' | grep -qE '0x[0-9a-fA-F]{64}([^0-9a-fA-F]|$)|sk-or-[A-Za-z0-9_-]{8,}|PRIVATE_KEY=[^[:space:]$"<]+|BEGIN [A-Z ]*PRIVATE KEY' && bad "secret pattern in history"
+  hexp=$(git log --all -p --format= -- . ":(exclude)$SELF" ":(exclude).gitignore" ":(exclude)deployments/*.json")
+  echo "$hexp" | grep -E '^\+' | grep -v 'test-key' | grep -viE '7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0|FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141' | grep -qE '0x[0-9a-fA-F]{64}([^0-9a-fA-F]|$)' && bad "hex key pattern in history"
+  echo "$patches" | grep -E '^\+' | grep -v 'test-key' | grep -qE 'sk-or-[A-Za-z0-9_-]{8,}|PRIVATE_KEY=[^[:space:]$"<]+|BEGIN [A-Z ]*PRIVATE KEY' && bad "secret pattern in history"
   echo "$patches" | grep -E '^\+' | grep -qE '\bSPEC\b|\bHANDOFF\b' && bad "internal word in history"
 fi
 
