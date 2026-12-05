@@ -215,4 +215,62 @@ contract ScheduleTest is Base {
         vm.expectRevert(CrashTestEscrow.NotOwner.selector);
         esc.setAutoCheckpoint(true);
     }
+
+    // ---------------------------------------------------------------- scheduling inside attempt
+    function _onAttempt() internal {
+        CrashTestEscrow.Params memory p = _params(false);
+        p.scheduleOnAttempt = true;
+        esc = new CrashTestEscrow(p);
+    }
+
+    function test_attempt_schedules_its_own_refund() public {
+        _onAttempt();
+        _attempt(alice, "x");
+        assertEq(hss.calls(), 1);
+        assertEq(hss.lastExpiry(), NOW0 + 30 minutes);
+        assertEq(esc.expirySchedule(0), address(0xAB01));
+    }
+
+    function test_attempt_survives_schedule_failure_codes() public {
+        _onAttempt();
+        hss.setResult(307, address(0));
+        vm.expectEmit(true, false, false, true);
+        emit ScheduleFailed(0, 307);
+        uint256 id = _attempt(alice, "x");
+        assertEq(id, 0);
+        assertEq(esc.pendingFees(), FEE);
+    }
+
+    function test_attempt_survives_schedule_service_reverting() public {
+        _onAttempt();
+        hss.setRevertAll(true);
+        uint256 id = _attempt(alice, "x");
+        assertEq(id, 0);
+        vm.warp(NOW0 + 1 hours);
+        esc.expire(0);
+        assertEq(esc.refundedCount(), 1);
+    }
+
+    // ---------------------------------------------------------------- empty float
+    function test_checkpoint_with_schedule_service_failing_does_not_revert() public {
+        _auto();
+        hss.setRevertAll(true);
+        vm.expectEmit(true, false, false, true);
+        emit ScheduleFailed(type(uint256).max, -1);
+        esc.checkpoint();
+        assertEq(esc.nextCheckpointAt(), NOW0 + 1 days);
+    }
+
+    function test_checkpoint_reports_float_left() public {
+        _auto();
+        vm.deal(address(esc), 0);
+        vm.deal(address(this), 5 * FEE);
+        (bool ok,) = address(esc).call{value: 5 * FEE}("");
+        assertTrue(ok);
+        vm.expectEmit(false, false, false, true);
+        emit FloatLeft(5 * FEE);
+        esc.checkpoint();
+    }
+
+    event FloatLeft(uint256 hbarTinybars);
 }

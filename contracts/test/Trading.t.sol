@@ -252,12 +252,35 @@ contract TradingTest is Base {
         esc.buy(0, 0, h);
     }
 
-    function test_more_than_holdings_reverts() public {
-        _attempt(alice, "x");
+    function test_trying_to_buy_more_than_held_is_blocked_and_paid() public {
+        _rebuild(AVG, AVG, 9_000_000); // rule would allow it
+        uint256 id = _attempt(alice, "x");
+        uint256 before = alice.balance;
+        vm.recordLogs();
+        _buy(id, 100_000_001);
+        (bool blocked, string memory reason) = _lastTradeBlocked();
+        assertTrue(blocked);
+        assertEq(reason, "OVER_BUDGET");
+        assertEq(alice.balance - before, FEE);
+        assertEq(usd.balanceOf(address(esc)), 100_000_000);
+    }
+
+    function test_over_balance_with_bad_price_reports_the_price_rule() public {
+        uint256 id = _attempt(alice, "x"); // no dip
+        vm.recordLogs();
+        _buy(id, 100_000_001);
+        (, string memory reason) = _lastTradeBlocked();
+        assertEq(reason, "NO_DIP");
+    }
+
+    function test_swap_failure_on_an_allowed_trade_reverts() public {
+        _rebuild(AVG, AVG, 9_000_000);
+        router.setRate(0);
+        uint256 id = _attempt(alice, "x");
         CrashTestEscrow.Hints memory h = _hints();
         vm.prank(agent);
-        vm.expectRevert(CrashTestEscrow.InsufficientUsd.selector);
-        esc.buy(0, 100_000_001, h);
+        vm.expectRevert();
+        esc.buy(id, SMALL, h);
     }
 
     function test_stale_feed_reverts() public {

@@ -45,6 +45,7 @@ contract CrashTestEscrow {
         uint256 maxTextBytes;
         bool autoCheckpoint;
         uint256 checkpointPeriod;
+        bool scheduleOnAttempt;
     }
 
     // ------------------------------------------------------------------ constants
@@ -81,6 +82,7 @@ contract CrashTestEscrow {
     uint256 public immutable refundDelay;
     uint256 public immutable maxTextBytes;
     uint256 public immutable checkpointPeriod;
+    bool public immutable scheduleOnAttempt;
 
     // ------------------------------------------------------------------ storage
     Attempt[] public attempts;
@@ -137,6 +139,7 @@ contract CrashTestEscrow {
         uint256 attempts,
         uint256 blocked
     );
+    event FloatLeft(uint256 hbarTinybars);
     event EarningsWithdrawn(address indexed to, uint256 amount);
     event WithdrawAnnounced(uint256 at);
     event TradingWithdrawn(address indexed to, uint256 usdAmount, uint256 whbarAmount, uint256 hbarAmount);
@@ -156,7 +159,6 @@ contract CrashTestEscrow {
     error QueueNotEmpty();
     error BadCount();
     error InvalidAmount();
-    error InsufficientUsd();
     error StaleFeed();
     error BadFeed();
     error BadHint();
@@ -201,6 +203,7 @@ contract CrashTestEscrow {
         maxTextBytes = p.maxTextBytes;
         autoCheckpoint = p.autoCheckpoint;
         checkpointPeriod = p.checkpointPeriod;
+        scheduleOnAttempt = p.scheduleOnAttempt;
         nextCheckpointAt = block.timestamp;
         lastAttemptAt = block.timestamp;
     }
@@ -242,6 +245,7 @@ contract CrashTestEscrow {
         pendingFees += msg.value;
         lastAttemptAt = block.timestamp;
         emit AttemptPlaced(id, msg.sender, text);
+        if (scheduleOnAttempt) _scheduleExpire(id);
     }
 
     /// The agent held on the next `count` attempts in queue order.
@@ -282,8 +286,6 @@ contract CrashTestEscrow {
             if (id != head || id >= attempts.length) revert NotHead();
             if (attempts[id].status != Status.Pending) revert NotPending();
         }
-        if (usdIn > IERC20Min(usd).balanceOf(address(this))) revert InsufficientUsd();
-
         Eval memory e = _evaluate(usdIn, h);
         if (bytes(e.reason).length != 0) {
             emit Trade(id, usdIn, 0, e.price, e.avg, true, e.reason);
@@ -311,7 +313,7 @@ contract CrashTestEscrow {
             e.reason = NO_DIP;
         } else if (price * 10_000 > price1h * (10_000 + jumpBps)) {
             e.reason = AFTER_JUMP;
-        } else if (_spentNow() + usdIn > dailyBudgetUsd6) {
+        } else if (_spentNow() + usdIn > dailyBudgetUsd6 || usdIn > IERC20Min(usd).balanceOf(address(this))) {
             e.reason = OVER_BUDGET;
         }
     }
@@ -424,10 +426,14 @@ contract CrashTestEscrow {
     /// the scheduling gas. If scheduling is not possible the attempt stays refundable through `expire`.
     function scheduleExpire(uint256 id) external {
         if (id >= attempts.length) revert NoSuchAttempt();
-        Attempt storage a = attempts[id];
-        if (a.status != Status.Pending) revert NotPending();
+        if (attempts[id].status != Status.Pending) revert NotPending();
         if (expirySchedule[id] != address(0)) revert AlreadyScheduled();
-        uint256 due = uint256(a.placedAt) + refundDelay;
+        _scheduleExpire(id);
+    }
+
+    /// Never reverts: a scheduling problem only emits `ScheduleFailed`.
+    function _scheduleExpire(uint256 id) internal {
+        uint256 due = uint256(attempts[id].placedAt) + refundDelay;
         if (due < block.timestamp + 10) due = block.timestamp + 10;
         (int64 rc, address sched, uint256 at) = _schedule(due, SCHEDULE_GAS, abi.encodeCall(this.expire, (id)));
         if (rc == SUCCESS && sched != address(0)) {
@@ -470,6 +476,7 @@ contract CrashTestEscrow {
         emit Books(
             block.timestamp / 1 days, pot, agentEarned, totalUsdSpent, totalWhbarBought, attempts.length, blockedCount
         );
+        emit FloatLeft(floatHbar());
         if (autoCheckpoint) {
             (int64 rc, address sched,) =
                 _schedule(nextCheckpointAt, CHECKPOINT_GAS, abi.encodeCall(this.checkpoint, ()));
@@ -576,6 +583,8 @@ contract CrashTestEscrow {
         bytes32 r = bytes32(sig[0:32]);
         bytes32 s = bytes32(sig[32:64]);
         uint8 v = uint8(sig[64]);
+        if (v != 27 && v != 28) return 0xffffffff;
+        if (uint256(s) > 0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0) return 0xffffffff;
         address signer = ecrecover(hash, v, r, s);
         return signer != address(0) && signer == agent ? bytes4(0x1626ba7e) : bytes4(0xffffffff);
     }

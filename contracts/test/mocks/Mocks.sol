@@ -130,12 +130,19 @@ contract MockHSS {
         useCapMap = true;
     }
 
+    bool public revertAll;
+
+    function setRevertAll(bool r) external {
+        revertAll = r;
+    }
+
     function setResult(int64 r, address s) external {
         rc = r;
         sched = s;
     }
 
     function hasScheduleCapacity(uint256 expiry, uint256) external view returns (bool) {
+        require(!revertAll, "hss down");
         return useCapMap ? capAt[expiry] : capAll;
     }
 
@@ -143,6 +150,7 @@ contract MockHSS {
         external
         returns (int64, address)
     {
+        require(!revertAll, "hss down");
         calls++;
         lastTo = to;
         lastExpiry = expiry;

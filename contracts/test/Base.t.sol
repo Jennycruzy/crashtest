@@ -67,7 +67,8 @@ abstract contract Base is Test {
             refundDelay: 30 minutes,
             maxTextBytes: 280,
             autoCheckpoint: auto_,
-            checkpointPeriod: 1 days
+            checkpointPeriod: 1 days,
+            scheduleOnAttempt: false
         });
     }
 

@@ -164,6 +164,23 @@ contract PayoutsTest is Base {
         assertEq(e.isValidSignature(h, hex"1234"), bytes4(0xffffffff));
     }
 
+    function test_erc1271_rejects_high_s_and_bad_v() public {
+        (address signer, uint256 pk) = makeAddrAndKey("agentkey2");
+        CrashTestEscrow.Params memory p = _params(false);
+        p.agent = signer;
+        CrashTestEscrow e = new CrashTestEscrow(p);
+        bytes32 h = keccak256("hello");
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(pk, h);
+        uint256 n = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141;
+        bytes32 highS = bytes32(n - uint256(s));
+        uint8 flipped = v == 27 ? 28 : 27;
+        // the malleable twin recovers to the same signer but must be refused
+        assertEq(ecrecover(h, flipped, r, highS), signer);
+        assertEq(e.isValidSignature(h, abi.encodePacked(r, highS, flipped)), bytes4(0xffffffff));
+        assertEq(e.isValidSignature(h, abi.encodePacked(r, s, uint8(v - 27))), bytes4(0xffffffff));
+        assertEq(e.isValidSignature(h, abi.encodePacked(r, s, v)), bytes4(0x1626ba7e));
+    }
+
     function test_associate_calls_system_contract_for_both_tokens() public {
         esc.associate();
         assertEq(hts.count(), 2);
