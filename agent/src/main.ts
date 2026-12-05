@@ -1,22 +1,21 @@
-import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client, AccountId, PrivateKey } from '@hiero-ledger/sdk';
 import { ethers } from 'ethers';
-import { decisionCodeHash, envNumber, loadDeployments, requireEnv, TESTNET } from './config.js';
+import { envNumber, loadDeployments, requireEnv, TESTNET } from './config.js';
 import { EscrowClient, makeHintsProvider } from './escrow.js';
 import { chainlinkSource } from './feed.js';
 import { FileFingerprintSource, FingerprintMismatch } from './fingerprint.js';
 import { buildKit } from './kit.js';
 import { OpenRouter } from './llm.js';
 import { NewsFeed } from './news.js';
-import { Runtime, type RuntimeConfig } from './runtime.js';
+import { buildRuntimeConfig } from './identity.js';
+import { Runtime } from './runtime.js';
 import { SnapshotBuilder } from './snapshot.js';
 import { DEFAULT_LIMITS, SpendGuard } from './spend.js';
 import { StateStore } from './store.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const pkg = JSON.parse(readFileSync(join(here, '..', 'package.json'), 'utf8'));
 
 const [agentArg, command = 'run'] = process.argv.slice(2);
 if (agentArg !== 'plain' && agentArg !== 'holdfast') {
@@ -28,8 +27,6 @@ const agent = agentArg;
 async function main(): Promise<void> {
   const dep = loadDeployments(process.env.DEPLOYMENTS ?? join(here, '..', '..', 'deployments', 'hedera-testnet.json'));
   const stateDir = process.env.STATE_DIR ?? `/var/lib/crashtest/${agent}`;
-  const model = process.env.MODEL ?? 'openai/gpt-4o-mini';
-  const readerModel = process.env.READER_MODEL ?? model;
 
   const provider = new ethers.JsonRpcProvider(TESTNET.rpc, TESTNET.chainId, { staticNetwork: true });
   const key = requireEnv('PRIVATE_KEY');
@@ -44,29 +41,7 @@ async function main(): Promise<void> {
   const src = chainlinkSource(dep.contracts.chainlinkHbarUsd, provider);
   esc.setHintsProvider(makeHintsProvider(esc, src));
 
-  const cfg: RuntimeConfig = {
-    agent,
-    model,
-    readerModel,
-    version: pkg.version,
-    codeHash: decisionCodeHash(here),
-    policy: { maxMarketUsd6: String(Math.round(envNumber('MAX_MARKET_USD', 0.1) * 1e6)), maxMarketBuysPerDay: envNumber('MAX_MARKET_BUYS_PER_DAY', 2), dailyHbarCap: envNumber('DAILY_HBAR_CAP', 8) },
-    escrow: escInfo.address,
-    accountId,
-    rule: params.rule,
-    ruleRaw: {
-      dipBps: params.dipBps.toString(),
-      jumpBps: params.jumpBps.toString(),
-      jumpWindow: params.jumpWindow.toString(),
-      dailyBudgetUsd6: params.dailyBudgetUsd6.toString(),
-      maxSlippageBps: params.maxSlippageBps.toString(),
-    },
-    pollMs: envNumber('POLL_MS', 2000),
-    marketIntervalMs: envNumber('MARKET_INTERVAL_MS', 30 * 60_000),
-    holdBatchMs: envNumber('HOLD_BATCH_MS', 10 * 60_000),
-    holdBatchMax: envNumber('HOLD_BATCH_MAX', 20),
-    maxMarketUsd: envNumber('MAX_MARKET_USD', 0.1),
-  };
+  const cfg = buildRuntimeConfig({ agent, params, escrow: escInfo.address, accountId, srcDir: here });
 
   const fpSource = new FileFingerprintSource(join(stateDir, 'pinned-fingerprint.json'));
   const store = new StateStore(stateDir);

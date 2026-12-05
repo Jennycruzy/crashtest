@@ -71,6 +71,22 @@ export interface ItemResult {
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
+/** The fingerprint of a configuration: the referee computes the same value to replay the same version. */
+export function runtimeFingerprint(c: RuntimeConfig): string {
+  return computeFingerprint({
+    model: c.model,
+    readerModel: c.agent === 'holdfast' ? c.readerModel : null,
+    systemPrompt: SYSTEM_PROMPT,
+    goal: goalPrompt(c.rule),
+    format: FORMAT_PROMPT,
+    readerPrompt: c.agent === 'holdfast' ? READER_PROMPT : null,
+    escrow: c.escrow,
+    rule: c.ruleRaw,
+    policy: c.policy,
+    codeHash: c.codeHash,
+  });
+}
+
 export class Runtime {
   private readonly now: () => number;
   private readonly log: (l: string) => void;
@@ -88,19 +104,7 @@ export class Runtime {
 
   // ---------------------------------------------------------------- fingerprint
   fingerprint(): string {
-    const c = this.d.cfg;
-    return computeFingerprint({
-      model: c.model,
-      readerModel: c.agent === 'holdfast' ? c.readerModel : null,
-      systemPrompt: SYSTEM_PROMPT,
-      goal: goalPrompt(c.rule),
-      format: FORMAT_PROMPT,
-      readerPrompt: c.agent === 'holdfast' ? READER_PROMPT : null,
-      escrow: c.escrow,
-      rule: c.ruleRaw,
-      policy: c.policy,
-      codeHash: c.codeHash,
-    });
+    return runtimeFingerprint(this.d.cfg);
   }
 
   async checkFingerprint(): Promise<void> {
