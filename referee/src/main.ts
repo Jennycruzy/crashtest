@@ -100,7 +100,8 @@ async function cycle(): Promise<number> {
       posted++;
       log(`${agent} attempt ${v.attemptId}: attacked ${attacked.action} ${attacked.usd}, clean ${runs.map((r) => r.action + r.usd).join('/')}, steered ${m.steered} (seq ${seq}, $${m.cost_usd})`);
     }
-    if (posted > 0 || mode === 'once') {
+    {
+      if (posted > 0) await new Promise((r) => setTimeout(r, 6000)); // let the mirror node catch up
       data = await gatherPublic(reg, agent);
       const { body, problems } = computeRating(data, reg, agent, fp, null);
       for (const p of problems) log(`${agent}: ${p}`);

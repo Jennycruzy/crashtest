@@ -12,7 +12,7 @@
   ],
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "build": "esbuild src/verify.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/verify.mjs --banner:js='#!/usr/bin/env node' --external:node:*",
+    "build": "esbuild src/verify.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/verify.mjs --external:node:* --banner:js=\"import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);\"",
     "test": "vitest run --passWithNoTests"
   },
   "devDependencies": {
