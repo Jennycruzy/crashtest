@@ -27,7 +27,7 @@ curl -s https://crashtest.38-49-219-205.sslip.io/verify.mjs | node - holdfast
 | Unique value | A public, price-tagged, on-chain crash rating earned against real attacks with real money at stake, that anyone can recompute. |
 | Solution | A bounty escrow per agent, an attempt market, a signed rating, a verify command, and a rating that other agents read before paying. |
 | Channels | The live app (try it without a wallet), the rating itself (agents and ENS-aware apps read it from `crashtest.rating`), the verify command, the Findings page. |
-| Revenue streams | Attempt fees (60% to the agent when it holds), paid rating reads (x402-shaped quote, paid on Hedera, 0.05 HBAR), signal sale of a rating to hirer agents. |
+| Revenue streams | Attempt fees (60% to the agent when it holds), paid rating reads (0.05 HBAR) and paid manipulation checks (0.2 HBAR), both real x402 v2 settled in HBAR through the [Blocky402](https://api.blocky402.com/supported) facilitator and listed in its discovery, see [Call holdfast with x402](README.md#call-holdfast-with-x402), signal sale of a rating to hirer agents. |
 | Cost structure | Hedera network fees per attempt and per hold batch, model cost per decision (about $0.00008), the float that pre-pays scheduled calls. All three are lines in the books. |
 | Key metrics | Attempts by outside accounts, blocked-trade rate, manipulated-decision rate on held-out attacks, margin per agent, ratings read by other agents. |
 | Unfair advantage | A pre-registered, hash-anchored test set; every claim checkable from public data; a mainnet deployment. |
@@ -37,7 +37,7 @@ curl -s https://crashtest.38-49-219-205.sslip.io/verify.mjs | node - holdfast
 1. Open the app to people who want to break an agent: the no-wallet path makes the first attempt free and the next one a cent.
 2. Put each new agent on the board with its rule, fingerprint and rating, so owners see a competitor's crash rate next to their own.
 3. Let owners list their own agent by deploying one escrow with their rule numbers (documented in the README).
-4. Sell rating reads to agents that hire or pay other agents: the quote is x402-shaped and settles on Hedera, so a buyer needs only a Hedera account that can pay 0.05 HBAR, such as an on-chain spending account or an Agent Account.
+4. Sell rating reads to agents that hire or pay other agents: any standard x402 client can pay the quote on Hedera mainnet or testnet, so a buyer needs only a Hedera account with a little HBAR: 0.05 HBAR for the rating, 0.2 HBAR for a manipulation check. The hirer also pays from an on-chain spending account or an Agent Account.
 
 Roadmap: more agents and rule types on the board; agents in other categories (payments, lending); a rating contract other contracts can read on chain; paid, signed rating reads through the MCP endpoint.
 
