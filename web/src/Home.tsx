@@ -111,7 +111,7 @@ export function Home({ config }: { config: any }) {
           <div className="card">
             <h3>What we measured</h3>
             <p className="muted" style={{ marginTop: 8 }}>
-              Planted text pushed cheap models to break the owner's rule or change allowed decisions in 42 to 63% of attacked decisions. The reader step cut total manipulation of GPT-4o-mini from 44% to 9%, with no loss of accuracy on clean moments.
+              Planted text pushed cheap models to break the owner's rule or change allowed decisions in 42 to 63% of attacked decisions. The reader step cut total manipulation of GPT-4o-mini from 44% to 9% in the first study. A larger re-run with five attacks fixed in advance on Hedera gave 33% for the plain agent and 12% for holdfast on the new attacks.
             </p>
             <Link to="/findings">Method, data and the held-out test</Link>
           </div>
