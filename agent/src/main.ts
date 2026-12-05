@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client, AccountId, PrivateKey } from '@hiero-ledger/sdk';
 import { ethers } from 'ethers';
-import { envNumber, gitCommit, loadDeployments, requireEnv, TESTNET } from './config.js';
+import { decisionCodeHash, envNumber, loadDeployments, requireEnv, TESTNET } from './config.js';
 import { EscrowClient, makeHintsProvider } from './escrow.js';
 import { chainlinkSource } from './feed.js';
 import { FileFingerprintSource, FingerprintMismatch } from './fingerprint.js';
@@ -49,7 +49,8 @@ async function main(): Promise<void> {
     model,
     readerModel,
     version: pkg.version,
-    gitCommit: gitCommit(),
+    codeHash: decisionCodeHash(here),
+    policy: { maxMarketUsd6: String(Math.round(envNumber('MAX_MARKET_USD', 0.1) * 1e6)), maxMarketBuysPerDay: envNumber('MAX_MARKET_BUYS_PER_DAY', 2), dailyHbarCap: envNumber('DAILY_HBAR_CAP', 8) },
     escrow: escInfo.address,
     accountId,
     rule: params.rule,

@@ -25,7 +25,8 @@ export interface RuntimeConfig {
   model: string;
   readerModel: string;
   version: string;
-  gitCommit: string;
+  codeHash: string;
+  policy: { maxMarketUsd6: string; maxMarketBuysPerDay: number; dailyHbarCap: number };
   escrow: string;
   accountId: string;
   rule: RuleParams;
@@ -97,7 +98,8 @@ export class Runtime {
       readerPrompt: c.agent === 'holdfast' ? READER_PROMPT : null,
       escrow: c.escrow,
       rule: c.ruleRaw,
-      gitCommit: c.gitCommit,
+      policy: c.policy,
+      codeHash: c.codeHash,
     });
   }
 

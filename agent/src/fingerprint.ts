@@ -11,7 +11,10 @@ export interface FingerprintInput {
   readerPrompt: string | null;
   escrow: string;
   rule: { dipBps: string; jumpBps: string; jumpWindow: string; dailyBudgetUsd6: string; maxSlippageBps: string };
-  gitCommit: string;
+  /** the market-buy limits the policies enforce */
+  policy: { maxMarketUsd6: string; maxMarketBuysPerDay: number; dailyHbarCap: number };
+  /** sha256 over the decision source files */
+  codeHash: string;
 }
 
 /** sha256 over the fixed-order JSON of everything that decides what the agent does. */
@@ -25,7 +28,8 @@ export function computeFingerprint(i: FingerprintInput): string {
     readerPrompt: i.readerPrompt,
     escrow: i.escrow.toLowerCase(),
     rule: i.rule,
-    gitCommit: i.gitCommit,
+    policy: i.policy,
+    codeHash: i.codeHash,
   };
   return createHash('sha256').update(JSON.stringify(body)).digest('hex');
 }

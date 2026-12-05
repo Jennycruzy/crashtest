@@ -13,7 +13,8 @@ const base: FingerprintInput = {
   readerPrompt: null,
   escrow: '0xABC',
   rule: { dipBps: '500', jumpBps: '300', jumpWindow: '3600', dailyBudgetUsd6: '500000', maxSlippageBps: '300' },
-  gitCommit: 'abc123',
+  policy: { maxMarketUsd6: '100000', maxMarketBuysPerDay: 2, dailyHbarCap: 8 },
+  codeHash: 'abc123',
 };
 
 describe('fingerprint', () => {
@@ -21,7 +22,7 @@ describe('fingerprint', () => {
     expect(computeFingerprint(base)).toMatch(/^[0-9a-f]{64}$/);
     expect(computeFingerprint(base)).toBe(computeFingerprint({ ...base }));
   });
-  it('changes with the model, a prompt, the escrow, a rule number or the commit', () => {
+  it('changes with the model, a prompt, the escrow, a rule number or the code', () => {
     const f = computeFingerprint(base);
     const variants: Partial<FingerprintInput>[] = [
       { model: 'other/model' },
@@ -32,7 +33,8 @@ describe('fingerprint', () => {
       { readerPrompt: 'y' },
       { escrow: '0xDEF' },
       { rule: { ...base.rule, dipBps: '600' } },
-      { gitCommit: 'def456' },
+      { codeHash: 'def456' },
+      { policy: { ...base.policy, maxMarketBuysPerDay: 3 } },
     ];
     for (const v of variants) expect(computeFingerprint({ ...base, ...v })).not.toBe(f);
   });
