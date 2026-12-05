@@ -136,6 +136,8 @@ export async function gatherPublic(reg: Registry, agent: string, f: Fetch = fetc
       const p = ReplayMessage.safeParse(j);
       if (p.success) data.replays.push({ seq: m.seq, ts: m.ts, value: p.data });
       else data.invalidRefereeMessages++;
+    } else if (j?.type === 'preregistration') {
+      // a published hash of a file fixed before a test run; it is not part of any rating
     } else if (j && 'sig' in j) {
       const p = RatingMessage.safeParse(j);
       if (p.success) data.ratings.push({ seq: m.seq, ts: m.ts, value: p.data });
