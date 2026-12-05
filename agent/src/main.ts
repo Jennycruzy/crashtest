@@ -127,12 +127,12 @@ async function main(): Promise<void> {
 
   if (command === 'fingerprint') {
     console.log(rt.fingerprint());
-    return;
+    process.exit(0);
   }
   if (command === 'pin') {
     fpSource.pin(rt.fingerprint());
     console.log(`pinned ${rt.fingerprint()} in ${fpSource.describe()}`);
-    return;
+    process.exit(0);
   }
 
   guard.setKeyRemaining(await llm.keyRemaining());
