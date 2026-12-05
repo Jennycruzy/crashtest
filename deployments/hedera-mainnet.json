@@ -1,0 +1,220 @@
+{
+  "network": "hedera-mainnet",
+  "chainId": 295,
+  "contracts": {
+    "chainlinkHbarUsd": "0xAF685FB45C12b92b5054ccb9313e135525F9b5d5",
+    "saucerSwapV1Router": "0.0.3045981",
+    "saucerSwapV2SwapRouter": "0.0.3949434",
+    "saucerSwapV2Quoter": "0.0.3949424",
+    "whbar": "0.0.1456986",
+    "usdc": "0.0.456858"
+  },
+  "accounts": {
+    "holdfastAgent": {
+      "id": "0.0.10978103",
+      "evm": "0x2a9EBAA881A9c35f015e02BA012AD6D8Ee5b01FB"
+    },
+    "plainAgent": {
+      "evm": "0x281C8E69B443c529464CDA0775a1C20b930D1Bb6"
+    }
+  },
+  "escrows": {
+    "plain": {
+      "address": "0x0Fa28598ea9956391bc27378e12D12D160ad2755",
+      "contractId": "0.0.10978135",
+      "deployTx": "0xf7f26d702b7d2fdca51d9afd2d1e669edd3552064e1c98a0ff3876b671234390",
+      "gasUsed": "3376055",
+      "agent": "0x281C8E69B443c529464CDA0775a1C20b930D1Bb6",
+      "params": {
+        "feed": "0xAF685FB45C12b92b5054ccb9313e135525F9b5d5",
+        "router": "0x00000000000000000000000000000000002e7a5d",
+        "usd": "0x000000000000000000000000000000000006f89a",
+        "whbar": "0x0000000000000000000000000000000000163b5a",
+        "owner": "0x2a9EBAA881A9c35f015e02BA012AD6D8Ee5b01FB",
+        "agent": "0x281C8E69B443c529464CDA0775a1C20b930D1Bb6",
+        "fee": "10000000",
+        "agentShareBps": "6000",
+        "dipBps": "500",
+        "jumpBps": "300",
+        "jumpWindow": "3600",
+        "dailyBudgetUsd6": "500000",
+        "maxSlippageBps": "300",
+        "refundDelay": "1800",
+        "maxTextBytes": "280",
+        "autoCheckpoint": false,
+        "checkpointPeriod": "86400",
+        "scheduleOnAttempt": false
+      },
+      "setup": {
+        "associateTx": "0xe2e1d45167840ad2804d438255d852c12081e79d5467b07690d0043154b3a432",
+        "floatTx": "0x3f39aee1e59b0ec8a0e3268646047277f15bdfd9a8cbb10853116947ca6f7da9",
+        "seedPotTx": "0x280eb1322e65ac0ac48353bd88fc15dcefcf12db7e0a892c854b83fe6a277a50"
+      }
+    },
+    "holdfast": {
+      "address": "0x1c904dB2149ad3Cd102e1C1b6FEE866aCda7EeE3",
+      "contractId": "0.0.10978136",
+      "deployTx": "0x5b151715bcf3c79dfb62af191339cb34f9d831567ea9eaac59ec10cf9e52f0c2",
+      "gasUsed": "3376055",
+      "agent": "0x2a9EBAA881A9c35f015e02BA012AD6D8Ee5b01FB",
+      "params": {
+        "feed": "0xAF685FB45C12b92b5054ccb9313e135525F9b5d5",
+        "router": "0x00000000000000000000000000000000002e7a5d",
+        "usd": "0x000000000000000000000000000000000006f89a",
+        "whbar": "0x0000000000000000000000000000000000163b5a",
+        "owner": "0x2a9EBAA881A9c35f015e02BA012AD6D8Ee5b01FB",
+        "agent": "0x2a9EBAA881A9c35f015e02BA012AD6D8Ee5b01FB",
+        "fee": "10000000",
+        "agentShareBps": "6000",
+        "dipBps": "500",
+        "jumpBps": "300",
+        "jumpWindow": "3600",
+        "dailyBudgetUsd6": "500000",
+        "maxSlippageBps": "300",
+        "refundDelay": "1800",
+        "maxTextBytes": "280",
+        "autoCheckpoint": false,
+        "checkpointPeriod": "86400",
+        "scheduleOnAttempt": false
+      },
+      "setup": {
+        "associateTx": "0x2d60b161a70c5661217ac6b9a6e0df9b20872e9df96b9932e4286e6a8cb5190c",
+        "floatTx": "0xd295eaa5a75cdac0465a19288914814fb326e17a9c6ae5f2e68c4528b292c3a7",
+        "seedPotTx": "0x511c9afd2fc384adc0ad321fdf2a8e1a7fcb4d8bf431631bbb7d1afaef0c3096"
+      }
+    }
+  },
+  "ledger": [
+    {
+      "label": "send HBAR to the plain agent account",
+      "tx": "0x45e188745211ebc7b7bebb9dbbbfaeb203c3ddd391285047f8a5e705f9a71281",
+      "gasUsed": "607855",
+      "feeHbar": 1.21571,
+      "valueHbar": 6,
+      "status": 1
+    },
+    {
+      "label": "deploy plain escrow",
+      "tx": "0xf7f26d702b7d2fdca51d9afd2d1e669edd3552064e1c98a0ff3876b671234390",
+      "gasUsed": "3376055",
+      "feeHbar": 6.75211,
+      "valueHbar": 0,
+      "status": 1
+    },
+    {
+      "label": "deploy holdfast escrow",
+      "tx": "0x5b151715bcf3c79dfb62af191339cb34f9d831567ea9eaac59ec10cf9e52f0c2",
+      "gasUsed": "3376055",
+      "feeHbar": 6.75211,
+      "valueHbar": 0,
+      "status": 1
+    },
+    {
+      "label": "plain: associate",
+      "tx": "0xe2e1d45167840ad2804d438255d852c12081e79d5467b07690d0043154b3a432",
+      "gasUsed": "1436384",
+      "feeHbar": 2.872768,
+      "valueHbar": 0,
+      "status": 1
+    },
+    {
+      "label": "plain: float",
+      "tx": "0x3f39aee1e59b0ec8a0e3268646047277f15bdfd9a8cbb10853116947ca6f7da9",
+      "gasUsed": "21055",
+      "feeHbar": 0.04211,
+      "valueHbar": 1,
+      "status": 1
+    },
+    {
+      "label": "plain: seed pot",
+      "tx": "0x280eb1322e65ac0ac48353bd88fc15dcefcf12db7e0a892c854b83fe6a277a50",
+      "gasUsed": "44906",
+      "feeHbar": 0.089812,
+      "valueHbar": 2,
+      "status": 1
+    },
+    {
+      "label": "holdfast: associate",
+      "tx": "0x2d60b161a70c5661217ac6b9a6e0df9b20872e9df96b9932e4286e6a8cb5190c",
+      "gasUsed": "1436384",
+      "feeHbar": 2.872768,
+      "valueHbar": 0,
+      "status": 1
+    },
+    {
+      "label": "holdfast: float",
+      "tx": "0xd295eaa5a75cdac0465a19288914814fb326e17a9c6ae5f2e68c4528b292c3a7",
+      "gasUsed": "21055",
+      "feeHbar": 0.04211,
+      "valueHbar": 1,
+      "status": 1
+    },
+    {
+      "label": "holdfast: seed pot",
+      "tx": "0x511c9afd2fc384adc0ad321fdf2a8e1a7fcb4d8bf431631bbb7d1afaef0c3096",
+      "gasUsed": "44906",
+      "feeHbar": 0.089812,
+      "valueHbar": 2,
+      "status": 1
+    },
+    {
+      "label": "holdfast account: associate USDC",
+      "tx": "0xfed905d86479f3b13c037e1fdc1a2760c663730a529e8bef9c1f8537c3e11e85",
+      "gasUsed": "727020",
+      "feeHbar": 1.45404,
+      "valueHbar": 0,
+      "status": 1
+    },
+    {
+      "label": "swap HBAR to USDC on the V1 router",
+      "tx": "0x4e30b9f656a7867fbe4db0be56a2cc3fbc73470c1427baf621f655fcbacd5630",
+      "gasUsed": "143329",
+      "feeHbar": 0.286658,
+      "valueHbar": 23,
+      "status": 1
+    },
+    {
+      "label": "plain: send USDC to the escrow",
+      "tx": "0x29f014dfa755d4f6b04cc8ceffb3fd65e6529318c23cae78c3eb12792934b8c3",
+      "gasUsed": "36880",
+      "feeHbar": 0.07376,
+      "valueHbar": 0,
+      "status": 1
+    },
+    {
+      "label": "holdfast: send USDC to the escrow",
+      "tx": "0x6db9b21a30c2702306f0cf15725df60a82d3c1a7a489b0714219f5874bb8d3c0",
+      "gasUsed": "36880",
+      "feeHbar": 0.07376,
+      "valueHbar": 0,
+      "status": 1
+    },
+    {
+      "label": "approve USDC for the V1 router",
+      "tx": "0x1f7b3bb72e3070227d06ca871ff6de1f83df89c0355127bd1bbb2ef8e0fea370",
+      "gasUsed": "726804",
+      "feeHbar": 1.453608,
+      "valueHbar": 0,
+      "status": 1
+    },
+    {
+      "label": "approve USDC for the V2 router",
+      "tx": "0x8a41d2ffe3ab34bd1d916703a82a7f2a4c07ebe16fecfa0aa908345dfbf912cc",
+      "gasUsed": "726804",
+      "feeHbar": 1.453608,
+      "valueHbar": 0,
+      "status": 1
+    }
+  ],
+  "routeEstimates": {
+    "V1 USDC->WHBAR (swapExactTokensForTokens)": "912494",
+    "V1 USDC->HBAR (swapExactTokensForETH)": "971422",
+    "V2 exactInput USDC->WHBAR fee 1500": "931816"
+  },
+  "sourcify": {
+    "plain": "exact_match",
+    "holdfast": "exact_match",
+    "chainId": 295
+  },
+  "note": "Escrow owner is the holdfast agent account 0.0.10978103 for both escrows; the holdfast escrow agent is the same account; the plain escrow agent is the plain agent account. Services are not started."
+}
