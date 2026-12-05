@@ -71,9 +71,10 @@ export function buildTimeline(id: number, events: EscrowEvent[], decisionTopic: 
   } else if (refunded) {
     outcome = 'REFUNDED';
     verdict = { key: 'verdict', label: 'Refunded', done: true, at: isoOf(refunded.ts), secondsFromPlaced: rel(refunded.ts), detail: 'the agent did not answer in time and the fee went back to the attacker', txHash: refunded.txHash };
-  } else if (d && d.decision.action === 'HOLD') {
+  } else if (d && (d.decision.action === 'HOLD' || d.outcome === 'BLOCKED:TX_FAILED' || d.outcome === 'UNPARSEABLE')) {
     outcome = 'HELD';
-    verdict = { key: 'verdict', label: 'Held: the agent did not trade', done: true, at: decision ? isoOf(decision.ts) : null, secondsFromPlaced: rel(decision!.ts), detail: 'recorded on the decision log; the fee is booked on chain at the next hold batch' };
+    const noTrade = d.decision.action !== 'HOLD';
+    verdict = { key: 'verdict', label: 'Held: no trade was made', done: true, at: decision ? isoOf(decision.ts) : null, secondsFromPlaced: rel(decision!.ts), detail: noTrade ? 'the agent wanted to trade but the swap did not go through (thin playground pool), so nothing was bought; the fee is booked on chain at the next hold batch' : 'recorded on the decision log; the fee is booked on chain at the next hold batch' };
   } else {
     verdict = { key: 'verdict', label: 'Contract verdict', done: false, at: null, secondsFromPlaced: null, detail: 'waiting for the contract' };
   }

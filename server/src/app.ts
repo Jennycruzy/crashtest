@@ -167,21 +167,21 @@ export function buildApp(ctx: Ctx): Hono {
     const idStr = c.req.param('id');
     if (!a || !HEX_ID.test(idStr)) return c.json({ error: 'unknown attempt' }, 404);
     const id = Number(idStr);
-    const topic1 = ethers.zeroPadValue(ethers.toBeHex(id), 32);
-    const logs: any = await mirrorGet(net, `/contracts/${a.escrow}/results/logs?topic1=${topic1}&order=asc&limit=50`, 1000);
-    const events = (logs.logs ?? [])
-      .map((l: any) => {
-        try {
-          const ev = iface.parseLog({ topics: l.topics, data: l.data });
-          if (!ev) return null;
-          const args: Record<string, string | boolean> = {};
-          ev.fragment.inputs.forEach((inp, i) => (args[inp.name] = typeof ev.args[i] === 'boolean' ? ev.args[i] : String(ev.args[i])));
-          return { name: ev.name, id: Number(ev.args[0]), args, txHash: String(l.transaction_hash), ts: String(l.timestamp) };
-        } catch {
-          return null;
-        }
-      })
-      .filter(Boolean);
+    const parse = (l: any) => {
+      try {
+        const ev = iface.parseLog({ topics: l.topics, data: l.data });
+        if (!ev) return null;
+        const args: Record<string, string | boolean> = {};
+        ev.fragment.inputs.forEach((inp, i) => (args[inp.name] = typeof ev.args[i] === 'boolean' ? ev.args[i] : String(ev.args[i])));
+        const hasId = ev.fragment.inputs[0]?.name === 'id';
+        return { name: ev.name, id: hasId ? Number(ev.args[0]) : null, args, txHash: String(l.transaction_hash), ts: String(l.timestamp) };
+      } catch {
+        return null;
+      }
+    };
+    const recent: any = await mirrorGet(net, `/contracts/${a.escrow}/results/logs?order=desc&limit=100`, 1000);
+    let events: any[] = (recent.logs ?? []).map(parse).filter((e: any) => e && e.id === id).reverse();
+    if (!events.some((e) => e.name === 'AttemptPlaced')) events = (await readEvents(a)).filter((e) => e.id === id);
     const placed = events.find((e: any) => e.name === 'AttemptPlaced');
     let decision: TopicMsg | null = null;
     let replay: TopicMsg | null = null;
