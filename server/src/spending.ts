@@ -1,4 +1,5 @@
 import { AccountId, Client, ContractExecuteTransaction, ContractFunctionParameters, ContractId, PrivateKey } from '@hashgraph/sdk';
+import { NETS, type NetKey } from './config.js';
 import { mirrorGet } from './mirror.js';
 
 export interface SpendingPaid {
@@ -8,8 +9,8 @@ export interface SpendingPaid {
 }
 
 /** Looks up the EVM address of a Hedera account on the mirror node. */
-export async function evmOf(accountId: string): Promise<string> {
-  const j: any = await mirrorGet('testnet', `/accounts/${accountId}`, 60_000);
+export async function evmOf(accountId: string, net: NetKey = 'testnet'): Promise<string> {
+  const j: any = await mirrorGet(net, `/accounts/${accountId}`, 60_000);
   const evm = String(j?.evm_address ?? '');
   if (!/^0x[0-9a-fA-F]{40}$/.test(evm)) throw new Error(`could not resolve the EVM address of ${accountId}`);
   return evm;
@@ -20,9 +21,9 @@ export async function evmOf(accountId: string): Promise<string> {
  * code, enforces the per-payment cap, the daily cap and the allowlist, so a refused payment reverts on chain.
  * Sent as a Hedera contract call from the hirer's own account, so the result is an ordinary Hedera transaction id.
  */
-export async function payFromSpendingAccount(hirerKey: string, hirerAccountId: string, contractId: string, payToAccount: string, amountTinybars: bigint): Promise<SpendingPaid> {
-  const to = await evmOf(payToAccount);
-  const client = Client.forTestnet().setOperator(AccountId.fromString(hirerAccountId), PrivateKey.fromStringECDSA(hirerKey.replace(/^0x/, '')));
+export async function payFromSpendingAccount(hirerKey: string, hirerAccountId: string, contractId: string, payToAccount: string, amountTinybars: bigint, net: NetKey = 'testnet'): Promise<SpendingPaid> {
+  const to = await evmOf(payToAccount, net);
+  const client = (net === 'mainnet' ? Client.forMainnet() : Client.forTestnet()).setOperator(AccountId.fromString(hirerAccountId), PrivateKey.fromStringECDSA(hirerKey.replace(/^0x/, '')));
   try {
     const tx = await new ContractExecuteTransaction()
       .setContractId(ContractId.fromString(contractId))
@@ -31,7 +32,7 @@ export async function payFromSpendingAccount(hirerKey: string, hirerAccountId: s
       .execute(client);
     await tx.getReceipt(client);
     const txId = tx.transactionId.toString();
-    return { txId, hashscan: `https://hashscan.io/testnet/transaction/${txId}`, contractId };
+    return { txId, hashscan: `${NETS[net].explorer}/transaction/${txId}`, contractId };
   } finally {
     client.close();
   }

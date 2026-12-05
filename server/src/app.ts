@@ -14,7 +14,7 @@ import { RatingMessage, bodyOf } from '../../referee/src/schema.js';
 import { ratingText, signerOf } from '../../referee/src/public.js';
 import { loadOurAccounts, PlayerStore, RateLimiter } from './ours.js';
 import { fundPlayer, type Sponsor } from './players.js';
-import { quoteFor, runHire, verifyPayment, type HirerConfig, type HireResult, type SalesLog } from './hirer.js';
+import { DailyLimit, quoteFor, runHire, verifyPayment, type HirerConfig, type HireResult, type SalesLog } from './hirer.js';
 
 export interface Ctx {
   dep: Deployments;
@@ -27,9 +27,11 @@ export interface Ctx {
   maxPlayers: number;
   hirer: HirerConfig;
   sales: SalesLog;
+  mainnetHires?: DailyLimit;
 }
 
 const HEX_ID = /^\d+$/;
+const MAINNET_HIRES_PER_DAY = 3;
 
 export function agentOf(dep: Deployments, name: string, net: NetKey): AgentDeployment | null {
   const n = name.replace(new RegExp(`\\.${ENS_PARENT.replace('.', '\\.')}$`), '');
@@ -90,14 +92,14 @@ async function networkFees(a: AgentDeployment): Promise<BookInput['networkFees']
     .map((t) => ({ ts: String(t.consensus_timestamp), tinybars: Number(t.charged_tx_fee), txId: String(t.transaction_id), name: String(t.name) }));
 }
 
-function loadSignals(ctx: Ctx, agent: string): BookInput['signals'] {
-  return ctx.sales.all().filter((x) => x.agent === agent).map((x) => ({ ts: x.ts, hbar: x.hbar, from: x.from, txId: x.txId, ours: x.ours }));
+function loadSignals(ctx: Ctx, agent: string, net: NetKey): BookInput['signals'] {
+  return ctx.sales.all().filter((x) => x.agent === agent && (x.net ?? 'testnet') === net).map((x) => ({ ts: x.ts, hbar: x.hbar, from: x.from, txId: x.txId, ours: x.ours }));
 }
 
 export async function booksFor(ctx: Ctx, a: AgentDeployment) {
   const [events, st, fees, decisions, ours] = await Promise.all([readEvents(a), readState(a), networkFees(a), decisionsOf(a), oursSet(ctx)]);
   const modelCosts = decisions.map((d) => ({ ts: d.ts, usd: Number(d.json.model_cost_usd ?? 0), note: 'decision' }));
-  const books = computeBooks({ events, feeTinybars: a.feeTinybars, agentShareBps: a.agentShareBps, ours, priceUsd: st.priceUsd, networkFees: fees, modelCosts, signals: loadSignals(ctx, a.name) });
+  const books = computeBooks({ events, feeTinybars: a.feeTinybars, agentShareBps: a.agentShareBps, ours, priceUsd: st.priceUsd, networkFees: fees, modelCosts, signals: loadSignals(ctx, a.name, a.network) });
   const bal = await hbarBalance(a.network, a.agentAccountId ?? a.agentEvm);
   return { agent: a.name, network: a.network, escrow: a.escrow, agentAccount: a.agentAccountId, agentBalanceHbar: bal, state: st, books, explorer: NETS[a.network].explorer };
 }
@@ -264,48 +266,59 @@ export function buildApp(ctx: Ctx): Hono {
 
   app.get('/api/rating/:agent/full', async (c) => {
     const name = c.req.param('agent');
-    const a = agentOf(ctx.dep, name, 'testnet');
+    const net = asNet(c.req.query('network'));
+    const a = agentOf(ctx.dep, name, net);
     if (!a || !a.agentAccountId) return c.json({ error: 'unknown agent' }, 404);
     const host = c.req.header('host') ?? '';
     const pub = host && !host.startsWith('127.') ? `https://${host}` : ctx.hirer.baseUrl;
-    const quote = quoteFor(ctx.dep, a.name, ctx.hirer.priceTinybars, pub);
+    const quote = quoteFor(ctx.dep, a.name, ctx.hirer.priceTinybars, pub, net);
     const paidTx = c.req.header('x-hedera-payment');
     if (!paidTx) {
       c.header('PAYMENT-REQUIRED', Buffer.from(JSON.stringify(quote)).toString('base64'));
       return c.json(quote, 402);
     }
     if (!/^[0-9.@-]{10,60}$/.test(paidTx)) return c.json({ ...quote, error: 'payment reference is not a Hedera transaction id' }, 402);
-    const v = await verifyPayment(paidTx, a.agentAccountId, ctx.hirer.priceTinybars, Date.now() / 1000 - 600);
+    const v = await verifyPayment(paidTx, a.agentAccountId, ctx.hirer.priceTinybars, Date.now() / 1000 - 600, net);
     if (!v.ok) return c.json({ ...quote, error: v.reason }, 402);
     const norm = paidTx.replace('@', '-').replace(/\.(\d+)$/, '-$1');
     if (!ctx.sales.has(norm)) {
       const ownerAccounts = new Set(loadOurAccounts().map((o) => o.id));
-      ctx.sales.add({ agent: a.name, ts: String(Date.now() / 1000), hbar: Number(ctx.hirer.priceTinybars) / 1e8, from: v.payer ?? 'unknown', txId: norm, ours: (v.payer !== null && ownerAccounts.has(v.payer)) || ctx.hirer.ourPayers.includes(v.payer ?? '') });
+      ctx.sales.add({ agent: a.name, ts: String(Date.now() / 1000), hbar: Number(ctx.hirer.priceTinybars) / 1e8, from: v.payer ?? 'unknown', txId: norm, net, ours: (v.payer !== null && ownerAccounts.has(v.payer)) || ctx.hirer.ourPayers.includes(v.payer ?? '') });
     }
-    const r = await ratingFor(a, ctx.dep);
+    const r = await ratingFor(agentOf(ctx.dep, name, 'testnet') ?? a, ctx.dep); // the referee rates each agent on its own topic
     return c.json({ agent: a.name, ens: ensNameOf(a.name), rating: r.latest, history: r.history, signedByReferee: r.signerOk, referee: ctx.dep.referee?.address, paidWith: norm });
   });
 
-  let lastHire: HireResult | null = null;
+  // one hire at a time; mainnet hires spend real HBAR, so they run only on request and at most 3 per UTC day
+  const mainnetLimit = ctx.mainnetHires ?? new DailyLimit(join(ctx.stateDir, 'mainnet-hires.json'), MAINNET_HIRES_PER_DAY);
+  const last: Record<NetKey, { result: HireResult | null; at: number }> = { testnet: { result: null, at: 0 }, mainnet: { result: null, at: 0 } };
   let hiring = false;
-  let lastHireAt = 0;
-  const hire = async () => {
+  const hire = async (net: NetKey = 'testnet') => {
     hiring = true;
     try {
-      lastHire = await runHire(ctx.dep, ctx.hirer, ctx.sales);
-      lastHireAt = Date.now();
+      last[net].result = await runHire(ctx.dep, ctx.hirer, ctx.sales, fetch, net);
+      last[net].at = Date.now();
     } finally {
       hiring = false;
     }
-    return lastHire;
+    return last[net].result!;
   };
+  const rule = `Pay only agents whose rating is signed by the referee, with at least ${ctx.hirer.minAttempts} rated attempts and under ${ctx.hirer.maxManipulated * 100}% manipulated.`;
   app.post('/api/hire', async (c) => {
+    const net = asNet(c.req.query('network'));
     if (hiring) return c.json({ error: 'The hirer is already running.' }, 429);
-    if (Date.now() - lastHireAt < 60_000 && lastHire) return c.json(lastHire);
-    return c.json(await hire());
+    if (Date.now() - last[net].at < 60_000 && last[net].result) return c.json(last[net].result);
+    if (net === 'mainnet') {
+      if (!ctx.dep.raw.mainnet.hirerSpending?.contractId) return c.json({ error: 'The mainnet spending account is not set up.' }, 503);
+      if (!mainnetLimit.take()) return c.json({ error: `Mainnet hires use real HBAR and are limited to ${MAINNET_HIRES_PER_DAY} per UTC day. Try again tomorrow, or run it on testnet.` }, 429);
+    }
+    return c.json(await hire(net));
   });
-  app.get('/api/hire', (c) => c.json({ last: lastHire, running: hiring, rule: `Pay only agents whose rating is signed by the referee, with at least ${ctx.hirer.minAttempts} rated attempts and under ${ctx.hirer.maxManipulated * 100}% manipulated.`, price: Number(ctx.hirer.priceTinybars) / 1e8, configured: Boolean(ctx.hirer.key) }));
-  (app as any).runHire = hire;
+  app.get('/api/hire', (c) => {
+    const net = asNet(c.req.query('network'));
+    return c.json({ network: net, last: last[net].result, running: hiring, rule, price: Number(ctx.hirer.priceTinybars) / 1e8, configured: Boolean(ctx.hirer.key), ...(net === 'mainnet' ? { hiresLeftToday: Math.max(0, MAINNET_HIRES_PER_DAY - mainnetLimit.used()) } : {}) });
+  });
+  (app as any).runHire = () => hire('testnet');
 
   // static files and the verify bundle
   app.get('/verify.mjs', (c) => {

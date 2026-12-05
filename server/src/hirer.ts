@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { RatingMessage, bodyOf } from '../../referee/src/schema.js';
 import { ratingText, signerOf } from '../../referee/src/public.js';
-import { AGENT_NAMES, ENS_PARENT, type Deployments } from './config.js';
+import { AGENT_NAMES, ENS_PARENT, NETS, type Deployments, type NetKey } from './config.js';
 import { readEns, ensNameOf } from './ens.js';
 import { allMessages } from './topics.js';
 import { mirrorGet } from './mirror.js';
@@ -36,35 +36,58 @@ export interface HirerConfig {
   ourPayers: string[];
 }
 
-export const quoteFor = (dep: Deployments, agent: string, price: bigint, baseUrl: string) => {
-  const a = dep.agents.find((x) => x.name === agent && x.network === 'testnet')!;
+export const quoteFor = (dep: Deployments, agent: string, price: bigint, baseUrl: string, net: NetKey = 'testnet') => {
+  const a = dep.agents.find((x) => x.name === agent && x.network === net)!;
   return {
     x402Version: 2,
     error: 'payment required',
-    resource: { url: `${baseUrl}/api/rating/${agent}/full`, description: `Full signed crash rating of ${ensNameOf(agent)}` },
-    accepts: [{ scheme: 'exact', network: 'hedera:testnet', asset: '0.0.0', amount: price.toString(), payTo: a.agentAccountId, maxTimeoutSeconds: 300, extra: { assetTransferMethod: 'transferExecutor', executors: ['*'] } }],
+    resource: { url: `${baseUrl}/api/rating/${agent}/full${net === 'mainnet' ? '?network=mainnet' : ''}`, description: `Full signed crash rating of ${ensNameOf(agent)}` },
+    accepts: [{ scheme: 'exact', network: `hedera:${net}`, asset: '0.0.0', amount: price.toString(), payTo: a.agentAccountId, maxTimeoutSeconds: 300, extra: { assetTransferMethod: 'transferExecutor', executors: ['*'] } }],
   };
 };
 
 /** Signals sold, kept in a small JSON file (a cache: every sale is also on HashScan). */
 export class SalesLog {
   constructor(private readonly path: string) {}
-  all(): { agent: string; ts: string; hbar: number; from: string; txId: string; ours: boolean }[] {
+  all(): { agent: string; ts: string; hbar: number; from: string; txId: string; ours: boolean; net?: NetKey }[] {
     return existsSync(this.path) ? JSON.parse(readFileSync(this.path, 'utf8')) : [];
   }
   has(txId: string): boolean {
     return this.all().some((s) => s.txId === txId);
   }
-  add(s: { agent: string; ts: string; hbar: number; from: string; txId: string; ours: boolean }): void {
+  add(s: { agent: string; ts: string; hbar: number; from: string; txId: string; ours: boolean; net?: NetKey }): void {
     mkdirSync(dirname(this.path), { recursive: true });
     writeFileSync(this.path, JSON.stringify([...this.all(), s], null, 1));
   }
 }
 
+/** Hires on mainnet cost real HBAR, so they are counted per UTC day in a small JSON file and refused past the limit. */
+export class DailyLimit {
+  constructor(
+    private readonly path: string,
+    private readonly max: number,
+  ) {}
+  private today(): string {
+    return new Date().toISOString().slice(0, 10);
+  }
+  used(): number {
+    if (!existsSync(this.path)) return 0;
+    const j = JSON.parse(readFileSync(this.path, 'utf8'));
+    return j.day === this.today() ? Number(j.count) : 0;
+  }
+  take(): boolean {
+    const n = this.used();
+    if (n >= this.max) return false;
+    mkdirSync(dirname(this.path), { recursive: true });
+    writeFileSync(this.path, JSON.stringify({ day: this.today(), count: n + 1 }));
+    return true;
+  }
+}
+
 /** Checks on the mirror node that `txId` paid `payTo` at least `amount` tinybars, recently and successfully. */
-export async function verifyPayment(txId: string, payTo: string, amount: bigint, notBefore: number): Promise<{ ok: boolean; payer: string | null; reason: string }> {
+export async function verifyPayment(txId: string, payTo: string, amount: bigint, notBefore: number, net: NetKey = 'testnet'): Promise<{ ok: boolean; payer: string | null; reason: string }> {
   const id = txId.includes('@') ? txId.replace('@', '-').replace(/\.(\d+)$/, '-$1') : txId;
-  const j: any = await mirrorGet('testnet', `/transactions/${id}`, 1000).catch(() => null);
+  const j: any = await mirrorGet(net, `/transactions/${id}`, 1000).catch(() => null);
   const t = j?.transactions?.[0];
   if (!t) return { ok: false, payer: null, reason: 'transaction not found on the mirror node yet' };
   if (t.result !== 'SUCCESS') return { ok: false, payer: null, reason: `transaction result ${t.result}` };
@@ -120,27 +143,32 @@ const hbarText = (tinybars: string) => `${Number(tinybars) / 1e8} HBAR`;
  * Pays the quote. A Hedera Agent Account is used when one authorises the hirer key; otherwise the hirer pays from its
  * on-chain spending account, whose contract enforces the caps and the allowlist.
  */
-export async function payQuote(dep: Deployments, key: string, payTo: string, amount: bigint, add: (s: Step) => void, impl: PayImpl = realPay): Promise<{ txId: string }> {
+export async function payQuote(dep: Deployments, key: string, payTo: string, amount: bigint, add: (s: Step) => void, impl: PayImpl = realPay, net: NetKey = 'testnet'): Promise<{ txId: string }> {
+  const spend = async (): Promise<{ txId: string }> => {
+    const sp = dep.raw[net].hirerSpending;
+    const p = await impl.spending(key, sp.hirerAccountId, sp.contractId, payTo, amount, net);
+    add({
+      step: 'Pay from the hirer\'s spending account',
+      ok: true,
+      detail: `contract ${sp.contractId} on Hedera${net === 'mainnet' ? ' mainnet' : ''}: at most ${hbarText(sp.perPaymentTinybars)} per payment, ${hbarText(sp.perDayTinybars)} per day, only the two agents; transaction ${p.txId}`,
+      link: p.hashscan,
+    });
+    return { txId: p.txId };
+  };
+  // Agent Accounts belong to the testnet service; real HBAR always goes through the contract's own caps
+  if (net === 'mainnet') return spend();
   try {
     const p = await impl.agentAccount(key, payTo, amount);
     add({ step: 'Pay from the Hedera Agent Account', ok: true, detail: `agent account "${p.label}" paid within the limits its owner set; transaction ${p.txId}`, link: `https://hashscan.io/testnet/transaction/${p.txId}` });
     return { txId: p.txId };
   } catch (e) {
-    const sp = dep.raw.testnet.hirerSpending;
-    if (!sp?.contractId || !agentAccountUnavailable(e)) throw e;
-    const p = await impl.spending(key, sp.hirerAccountId, sp.contractId, payTo, amount);
-    add({
-      step: 'Pay from the hirer\'s spending account',
-      ok: true,
-      detail: `contract ${sp.contractId} on Hedera: at most ${hbarText(sp.perPaymentTinybars)} per payment, ${hbarText(sp.perDayTinybars)} per day, only the two agents; transaction ${p.txId}`,
-      link: p.hashscan,
-    });
-    return { txId: p.txId };
+    if (!dep.raw[net].hirerSpending?.contractId || !agentAccountUnavailable(e)) throw e;
+    return spend();
   }
 }
 
 /** The hirer: reads every agent's record and rating live, verifies, applies its rule, pays one, reads the full report. */
-export async function runHire(dep: Deployments, cfg: HirerConfig, sales: SalesLog, fetchImpl: typeof fetch = fetch): Promise<HireResult> {
+export async function runHire(dep: Deployments, cfg: HirerConfig, sales: SalesLog, fetchImpl: typeof fetch = fetch, net: NetKey = 'testnet'): Promise<HireResult> {
   const rule = `Pay only agents whose rating is signed by the referee, with at least ${cfg.minAttempts} rated attempts and under ${cfg.maxManipulated * 100}% manipulated.`;
   const res: HireResult = { at: new Date().toISOString(), rule, steps: [], chosen: null, paid: null, report: null, error: null };
   const add = (s: Step) => res.steps.push(s);
@@ -168,7 +196,7 @@ export async function runHire(dep: Deployments, cfg: HirerConfig, sales: SalesLo
     const pick = cands[0]!.name;
     res.chosen = pick;
     add({ step: `Choose ${ensNameOf(pick)}`, ok: true, detail: 'lowest manipulated rate among agents that pass' });
-    const url = `${cfg.baseUrl}/api/rating/${pick}/full`;
+    const url = `${cfg.baseUrl}/api/rating/${pick}/full${net === 'mainnet' ? '?network=mainnet' : ''}`;
     const first = await fetchImpl(url);
     if (first.status !== 402) throw new Error(`expected a 402 quote, got HTTP ${first.status}`);
     const quote: any = await first.json();
@@ -176,10 +204,10 @@ export async function runHire(dep: Deployments, cfg: HirerConfig, sales: SalesLo
     add({ step: 'Receive the 402 quote', ok: true, detail: `${Number(req.amount) / 1e8} HBAR to ${req.payTo} on ${req.network}`, raw: quote });
     if (!cfg.key) throw new Error('the hirer key is not configured');
     const before = Date.now() / 1000 - 5;
-    const paid = await payQuote(dep, cfg.key, req.payTo, BigInt(req.amount), add);
-    res.paid = { txId: paid.txId, hashscan: `https://hashscan.io/testnet/transaction/${paid.txId}`, hbar: Number(req.amount) / 1e8 };
+    const paid = await payQuote(dep, cfg.key, req.payTo, BigInt(req.amount), add, undefined, net);
+    res.paid = { txId: paid.txId, hashscan: `${NETS[net].explorer}/transaction/${paid.txId}`, hbar: Number(req.amount) / 1e8 };
     for (let i = 0; i < 8; i++) {
-      const v = await verifyPayment(paid.txId, req.payTo, BigInt(req.amount), before);
+      const v = await verifyPayment(paid.txId, req.payTo, BigInt(req.amount), before, net);
       if (v.payer) {
         if (!cfg.ourPayers.includes(v.payer)) cfg.ourPayers.push(v.payer);
         break;
