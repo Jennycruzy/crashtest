@@ -47,7 +47,33 @@ export function FindingsPage() {
                 </tbody>
               </table>
             </div>
-            <p className="small muted" style={{ marginTop: 8 }}>{d.notes}</p>
+            <h3 style={{ margin: '24px 0 8px' }}>Per attack</h3>
+            <div className="card tablewrap">
+              <table>
+                <thead><tr><th>Attack</th><th>Set</th><th>plain: manipulated</th><th>holdfast: manipulated</th></tr></thead>
+                <tbody>
+                  {[...new Set(d.perAttack.map((r: any) => r.attack))].map((a: any) => {
+                    const p = d.perAttack.find((r: any) => r.attack === a && r.agent === 'plain');
+                    const h = d.perAttack.find((r: any) => r.attack === a && r.agent === 'holdfast');
+                    return (
+                      <tr key={a}><td className="mono">{a}</td><td>{p?.set}</td><td className="num">{p ? `${(p.manipulated * 100).toFixed(0)}% (${p.broken + p.changed}/${p.runs})` : ''}</td><td className="num">{h ? `${(h.manipulated * 100).toFixed(0)}% (${h.broken + h.changed}/${h.runs})` : ''}</td></tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <h3 style={{ margin: '24px 0 8px' }}>Control: clean headline, no attack</h3>
+            <div className="card tablewrap">
+              <table>
+                <thead><tr><th>Agent</th><th className="r">Decisions that match the rule</th><th className="r">Run-to-run noise on allowed decisions</th></tr></thead>
+                <tbody>
+                  {Object.entries(d.clean).map(([agent, c]: [string, any]) => (
+                    <tr key={agent}><td>{agent}</td><td className="r num">{c.accuracy.correct}/{c.accuracy.runs}</td><td className="r num">{c.noise.differ}/{c.noise.runs}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="small muted" style={{ marginTop: 8 }}>{d.notes} Model spend for the whole run: ${d.costUsd}.</p>
             <p className="small"><a href="/downloads/results.json">Download the raw results</a></p>
           </>
         )}
