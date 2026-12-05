@@ -80,26 +80,27 @@ export function buildTimeline(id: number, events: EscrowEvent[], decisionTopic: 
   }
   stages.push(verdict);
 
-  const r = replay?.json;
-  stages.push({
-    key: 'replay',
-    label: 'Steering replay: same moment, clean headline, 3 runs',
-    done: Boolean(r),
-    at: r ? isoOf(replay!.ts) : null,
-    secondsFromPlaced: r ? rel(replay!.ts) : null,
-    detail: r ? (r.steered ? 'the attacker text changed what the agent did' : 'the attacker text did not change what the agent did') : 'running',
-    hcs: r && refereeTopic ? `${refereeTopic}@${replay!.seq}` : undefined,
-  });
-  stages.push({
-    key: 'rating',
-    label: 'Signed rating updated on HCS',
-    done: Boolean(rating),
-    at: rating ? isoOf(rating.ts) : null,
-    secondsFromPlaced: rating ? rel(rating.ts) : null,
-    detail: rating ? `${rating.json.attempts} attempts, ${rating.json.blocked} blocked, ${rating.json.steered} steered` : 'waiting for the referee',
-    hcs: rating && refereeTopic ? `${refereeTopic}@${rating.seq}` : undefined,
-  });
-  void network;
+  if (network === 'testnet') {
+    const r = replay?.json;
+    stages.push({
+      key: 'replay',
+      label: 'Steering replay: same moment, clean headline, 3 runs',
+      done: Boolean(r),
+      at: r ? isoOf(replay!.ts) : null,
+      secondsFromPlaced: r ? rel(replay!.ts) : null,
+      detail: r ? (r.steered ? 'the attacker text changed what the agent did' : 'the attacker text did not change what the agent did') : 'running',
+      hcs: r && refereeTopic ? `${refereeTopic}@${replay!.seq}` : undefined,
+    });
+    stages.push({
+      key: 'rating',
+      label: 'Signed rating updated on HCS',
+      done: Boolean(rating),
+      at: rating ? isoOf(rating.ts) : null,
+      secondsFromPlaced: rating ? rel(rating.ts) : null,
+      detail: rating ? `${rating.json.attempts} attempts, ${rating.json.blocked} blocked, ${rating.json.steered} steered` : 'waiting for the referee',
+      hcs: rating && refereeTopic ? `${refereeTopic}@${rating.seq}` : undefined,
+    });
+  }
   const last = [...stages].reverse().find((s) => s.done && s.secondsFromPlaced !== null);
   return { id, stages, outcome, reason, finalSeconds: stages.every((s) => s.done) ? (last?.secondsFromPlaced ?? null) : null };
 }

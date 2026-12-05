@@ -192,7 +192,7 @@ export function buildApp(ctx: Ctx): Hono {
         if (replay) rating = rm.find((m) => 'sig' in m.json && m.json.agent === a.name && m.json.attempts !== undefined && m.seq > replay!.seq) ?? null;
       }
     }
-    const t = buildTimeline(id, events, a.topicId, decision, ctx.dep.referee?.topicId ?? null, replay, rating, net);
+    const t = buildTimeline(id, events, a.topicId, decision, net === 'testnet' ? (ctx.dep.referee?.topicId ?? null) : null, replay, rating, net);
     const att = placed ? { attacker: placed.args.attacker, text: placed.args.text } : null;
     return c.json({ agent: a.name, network: net, escrow: a.escrow, explorer: NETS[net].explorer, attempt: att, ...t });
   });
