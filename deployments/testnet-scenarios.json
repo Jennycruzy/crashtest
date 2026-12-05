@@ -488,5 +488,96 @@
         ]
       }
     ]
+  },
+  {
+    "at": "2026-12-05T14:37:56.976Z",
+    "label": "lab float top-up 6.7 HBAR",
+    "tx": "0x90747d448965e0127928051fb30410e46326af03a252ab1abcd60d6ea597428e",
+    "status": 1,
+    "gasUsed": 21055,
+    "feeHbar": 0.04211,
+    "events": []
+  },
+  {
+    "at": "2026-12-05T14:38:02.045Z",
+    "label": "owner switches the automatic checkpoint on",
+    "tx": "0x3385374d4778c5d5a2cea12997222d78208ac63389827a09db1564e9dc2fc09c",
+    "status": 1,
+    "gasUsed": 44844,
+    "feeHbar": 0.089688,
+    "events": [
+      {
+        "name": "AutoCheckpointSet",
+        "args": [
+          "on=true"
+        ]
+      }
+    ]
+  },
+  {
+    "at": "2026-12-05T14:38:07.071Z",
+    "label": "checkpoint() first call (starts the on-chain cron)",
+    "tx": "0x26a27108c697615db4d6faf3af6247b60d687a804a1540afb740f0611b50b070",
+    "status": 1,
+    "gasUsed": 1465717,
+    "feeHbar": 2.931434,
+    "events": [
+      {
+        "name": "Books",
+        "args": [
+          "day=20792",
+          "pot=100000000",
+          "agentEarned=0",
+          "usdSpent=50000",
+          "hbarBought=102932706",
+          "attempts=3",
+          "blocked=0"
+        ]
+      },
+      {
+        "name": "FloatLeft",
+        "args": [
+          "hbarTinybars=953542350"
+        ]
+      }
+    ]
+  },
+  {
+    "at": "2026-12-05T14:47:22.443Z",
+    "label": "lab cron runs seen",
+    "runs": [
+      [
+        "0x26a27108c697615db4d6faf3af6247b60d687a804a1540afb740f0611b50b070",
+        "1796481482.549037104"
+      ],
+      [
+        "0x8370ec097f0b4c628a368ad8d88519c342f8166f1a1560c526bc8ae5e41b2878",
+        "1796481667.061333654"
+      ],
+      [
+        "0xc034c1ebf7c1640aa0b443e19c80af9619394c714666058d5c5eecae8359ad38",
+        "1796481850.053549692"
+      ],
+      [
+        "0xf43820842ea3f67fccf75d8c2008be2ad97bcc816786422c3fb8a4794c02cdfa",
+        "1796482034.039088208"
+      ]
+    ]
+  },
+  {
+    "at": "2026-12-05T14:47:27.172Z",
+    "label": "owner switches the automatic checkpoint off",
+    "tx": "0xaeb61df90a74ef119c092ff73c15d8682ad1158135924af4f036e4471cc1c1ad",
+    "status": 1,
+    "gasUsed": 22932,
+    "feeHbar": 0.045864,
+    "events": [
+      {
+        "name": "AutoCheckpointSet",
+        "args": [
+          "on=false"
+        ]
+      }
+    ]
   }
 ]
