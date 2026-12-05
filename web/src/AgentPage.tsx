@@ -25,7 +25,11 @@ export function AgentPage({ name }: { name: string }) {
   const r = a.rating;
   const ens = a.ens_records;
   const rec: [string, string][] = ens.resolved
-    ? Object.entries(ens.texts as Record<string, string>)
+    ? [
+        ...Object.entries(ens.texts as Record<string, string>),
+        ...Object.entries((ens.addresses ?? {}) as Record<string, string>).map(([k, v]): [string, string] => [`address: ${k}`, v]),
+        ...Object.entries((ens.data ?? {}) as Record<string, string>).map(([k, v]): [string, string] => [`data: ${k}`, v.length > 90 ? `${v.slice(0, 90)}...` : v]),
+      ]
     : [
         ['crashtest.escrow', `hedera-${a.network}:${a.escrow}`],
         ['crashtest.fingerprint', a.fingerprint ?? 'n/a'],
@@ -83,7 +87,7 @@ export function AgentPage({ name }: { name: string }) {
 
       <section>
         <h2>{ens.resolved ? 'ENS records, read live from Ethereum mainnet' : 'Agent record'}</h2>
-        <p className="muted small" style={{ margin: '6px 0 12px' }}>Nothing on this page is stored in our code: it is read from the contract, the topics and the name records.</p>
+        <p className="muted small" style={{ margin: '6px 0 12px' }}>Nothing on this page is stored in our code: it is read from the contract, the topics and the name records.{ens.resolved && <> <a href={`https://app.ens.domains/${a.ens}`} target="_blank" rel="noreferrer">Open {a.ens} in the ENS app</a>.</>}</p>
         <div className="card tablewrap">
           <table>
             <thead><tr><th>Key</th><th>Value</th></tr></thead>
