@@ -11,6 +11,7 @@ Environment=NODE_ENV=production
 Environment=PORT=8810
 Environment=STATE_DIR=/var/lib/crashtest/server
 Environment=SPONSOR_ENV=/etc/crashtest/sponsor-testnet.env
+Environment=HIRER_ENV=/etc/crashtest/hirer.env
 StateDirectory=crashtest/server
 ExecStart=/opt/crashtest/node_modules/.bin/tsx /opt/crashtest/server/src/index.ts
 Restart=always

@@ -32,6 +32,41 @@ function AgentCard({ a }: { a: any }) {
   );
 }
 
+function MainnetStrip() {
+  const a = useApi('/api/agents?network=mainnet', 30000);
+  const b = useApi('/api/books/holdfast?network=mainnet', 30000);
+  const list = a.data?.agents ?? [];
+  const k = b.data?.books;
+  return (
+    <div className="card soft">
+      <div className="row between">
+        <h2>Real money on Hedera mainnet</h2>
+        <Link className="btn sm ghost" to="/books/holdfast?network=mainnet">Open the mainnet books</Link>
+      </div>
+      <p className="muted" style={{ margin: '8px 0 16px' }}>
+        Both agents also run with real HBAR and USDC. Escrows are deployed and funded on mainnet, every fee the agent paid is on HashScan, and income counts only attempts from accounts we do not control.
+      </p>
+      <div className="grid2">
+        {list.map((x: any) => (
+          <div key={x.name} className="card">
+            <h3>{x.ens}</h3>
+            <dl className="kv" style={{ marginTop: 10 }}>
+              <dt>Escrow</dt><dd><a href={`https://hashscan.io/mainnet/contract/${x.contractId}`} target="_blank" rel="noreferrer">{x.contractId}</a></dd>
+              <dt>Bounty pot</dt><dd className="num">{hbar(x.pot)} HBAR</dd>
+              <dt>Attempts</dt><dd className="num">{x.attempts} ({x.blocked} blocked)</dd>
+            </dl>
+          </div>
+        ))}
+      </div>
+      {k && (
+        <p className="small muted" style={{ marginTop: 12 }}>
+          Holdfast so far: {k.networkFeesHbar.toFixed(3)} HBAR of network fees paid from its own account, {k.incomeOutsideHbar.toFixed(3)} HBAR income from outside accounts. A mainnet attempt costs about a cent: use a wallet on Hedera mainnet below.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function Home({ config }: { config: any }) {
   const agents = useApi('/api/agents?network=testnet', 8000);
   const stats = useApi('/api/stats', 10000);
@@ -68,6 +103,8 @@ export function Home({ config }: { config: any }) {
       </section>
 
       <section>{config && <AttackPanel config={config} stats={s} />}</section>
+
+      <section><MainnetStrip /></section>
 
       <section>
         <div className="grid2">

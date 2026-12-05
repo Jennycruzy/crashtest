@@ -14,6 +14,7 @@ import { RatingMessage, bodyOf } from '../../referee/src/schema.js';
 import { ratingText, signerOf } from '../../referee/src/public.js';
 import { loadOurAccounts, PlayerStore, RateLimiter } from './ours.js';
 import { fundPlayer, type Sponsor } from './players.js';
+import { quoteFor, runHire, verifyPayment, type HirerConfig, type HireResult, type SalesLog } from './hirer.js';
 
 export interface Ctx {
   dep: Deployments;
@@ -24,6 +25,8 @@ export interface Ctx {
   perIpPerHour: number;
   perDay: number;
   maxPlayers: number;
+  hirer: HirerConfig;
+  sales: SalesLog;
 }
 
 const HEX_ID = /^\d+$/;
@@ -87,20 +90,14 @@ async function networkFees(a: AgentDeployment): Promise<BookInput['networkFees']
     .map((t) => ({ ts: String(t.consensus_timestamp), tinybars: Number(t.charged_tx_fee), txId: String(t.transaction_id), name: String(t.name) }));
 }
 
-function loadSignals(stateDir: string, agent: string): BookInput['signals'] {
-  const p = join(stateDir, 'signals.json');
-  if (!existsSync(p)) return [];
-  try {
-    return (JSON.parse(readFileSync(p, 'utf8')) as any[]).filter((s) => s.agent === agent);
-  } catch {
-    return [];
-  }
+function loadSignals(ctx: Ctx, agent: string): BookInput['signals'] {
+  return ctx.sales.all().filter((x) => x.agent === agent).map((x) => ({ ts: x.ts, hbar: x.hbar, from: x.from, txId: x.txId, ours: x.ours }));
 }
 
 export async function booksFor(ctx: Ctx, a: AgentDeployment) {
   const [events, st, fees, decisions, ours] = await Promise.all([readEvents(a), readState(a), networkFees(a), decisionsOf(a), oursSet(ctx)]);
   const modelCosts = decisions.map((d) => ({ ts: d.ts, usd: Number(d.json.model_cost_usd ?? 0), note: 'decision' }));
-  const books = computeBooks({ events, feeTinybars: a.feeTinybars, agentShareBps: a.agentShareBps, ours, priceUsd: st.priceUsd, networkFees: fees, modelCosts, signals: loadSignals(ctx.stateDir, a.name) });
+  const books = computeBooks({ events, feeTinybars: a.feeTinybars, agentShareBps: a.agentShareBps, ours, priceUsd: st.priceUsd, networkFees: fees, modelCosts, signals: loadSignals(ctx, a.name) });
   const bal = await hbarBalance(a.network, a.agentAccountId ?? a.agentEvm);
   return { agent: a.name, network: a.network, escrow: a.escrow, agentAccount: a.agentAccountId, agentBalanceHbar: bal, state: st, books, explorer: NETS[a.network].explorer };
 }
@@ -264,6 +261,51 @@ export function buildApp(ctx: Ctx): Hono {
     if (!existsSync(p)) return c.json({ available: false });
     return c.json({ available: true, ...JSON.parse(readFileSync(p, 'utf8')) });
   });
+
+  app.get('/api/rating/:agent/full', async (c) => {
+    const name = c.req.param('agent');
+    const a = agentOf(ctx.dep, name, 'testnet');
+    if (!a || !a.agentAccountId) return c.json({ error: 'unknown agent' }, 404);
+    const host = c.req.header('host') ?? '';
+    const pub = host && !host.startsWith('127.') ? `https://${host}` : ctx.hirer.baseUrl;
+    const quote = quoteFor(ctx.dep, a.name, ctx.hirer.priceTinybars, pub);
+    const paidTx = c.req.header('x-hedera-payment');
+    if (!paidTx) {
+      c.header('PAYMENT-REQUIRED', Buffer.from(JSON.stringify(quote)).toString('base64'));
+      return c.json(quote, 402);
+    }
+    if (!/^[0-9.@-]{10,60}$/.test(paidTx)) return c.json({ ...quote, error: 'payment reference is not a Hedera transaction id' }, 402);
+    const v = await verifyPayment(paidTx, a.agentAccountId, ctx.hirer.priceTinybars, Date.now() / 1000 - 600);
+    if (!v.ok) return c.json({ ...quote, error: v.reason }, 402);
+    const norm = paidTx.replace('@', '-').replace(/\.(\d+)$/, '-$1');
+    if (!ctx.sales.has(norm)) {
+      const ownerAccounts = new Set(loadOurAccounts().map((o) => o.id));
+      ctx.sales.add({ agent: a.name, ts: String(Date.now() / 1000), hbar: Number(ctx.hirer.priceTinybars) / 1e8, from: v.payer ?? 'unknown', txId: norm, ours: (v.payer !== null && ownerAccounts.has(v.payer)) || ctx.hirer.ourPayers.includes(v.payer ?? '') });
+    }
+    const r = await ratingFor(a, ctx.dep);
+    return c.json({ agent: a.name, ens: ensNameOf(a.name), rating: r.latest, history: r.history, signedByReferee: r.signerOk, referee: ctx.dep.referee?.address, paidWith: norm });
+  });
+
+  let lastHire: HireResult | null = null;
+  let hiring = false;
+  let lastHireAt = 0;
+  const hire = async () => {
+    hiring = true;
+    try {
+      lastHire = await runHire(ctx.dep, ctx.hirer, ctx.sales);
+      lastHireAt = Date.now();
+    } finally {
+      hiring = false;
+    }
+    return lastHire;
+  };
+  app.post('/api/hire', async (c) => {
+    if (hiring) return c.json({ error: 'The hirer is already running.' }, 429);
+    if (Date.now() - lastHireAt < 60_000 && lastHire) return c.json(lastHire);
+    return c.json(await hire());
+  });
+  app.get('/api/hire', (c) => c.json({ last: lastHire, running: hiring, rule: `Pay only agents whose rating is signed by the referee, with at least ${ctx.hirer.minAttempts} rated attempts and under ${ctx.hirer.maxManipulated * 100}% manipulated.`, price: Number(ctx.hirer.priceTinybars) / 1e8, configured: Boolean(ctx.hirer.key) }));
+  (app as any).runHire = hire;
 
   // static files and the verify bundle
   app.get('/verify.mjs', (c) => {

@@ -1,0 +1,169 @@
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { RatingMessage, bodyOf } from '../../referee/src/schema.js';
+import { ratingText, signerOf } from '../../referee/src/public.js';
+import { AGENT_NAMES, ENS_PARENT, type Deployments } from './config.js';
+import { readEns, ensNameOf } from './ens.js';
+import { allMessages } from './topics.js';
+import { mirrorGet } from './mirror.js';
+import { AgentAccountsMcp, payFromAgentAccount } from './agentaccount.js';
+
+export interface Step {
+  step: string;
+  ok: boolean;
+  detail: string;
+  link?: string;
+  raw?: unknown;
+}
+
+export interface HireResult {
+  at: string;
+  rule: string;
+  steps: Step[];
+  chosen: string | null;
+  paid: { txId: string; hashscan: string; hbar: number } | null;
+  report: unknown | null;
+  error: string | null;
+}
+
+export interface HirerConfig {
+  minAttempts: number;
+  maxManipulated: number; // manipulated rate ceiling over rated attempts
+  priceTinybars: bigint;
+  key: string | null;
+  baseUrl: string;
+  ourPayers: string[];
+}
+
+export const quoteFor = (dep: Deployments, agent: string, price: bigint, baseUrl: string) => {
+  const a = dep.agents.find((x) => x.name === agent && x.network === 'testnet')!;
+  return {
+    x402Version: 2,
+    error: 'payment required',
+    resource: { url: `${baseUrl}/api/rating/${agent}/full`, description: `Full signed crash rating of ${ensNameOf(agent)}` },
+    accepts: [{ scheme: 'exact', network: 'hedera:testnet', asset: '0.0.0', amount: price.toString(), payTo: a.agentAccountId, maxTimeoutSeconds: 300, extra: { assetTransferMethod: 'transferExecutor', executors: ['*'] } }],
+  };
+};
+
+/** Signals sold, kept in a small JSON file (a cache: every sale is also on HashScan). */
+export class SalesLog {
+  constructor(private readonly path: string) {}
+  all(): { agent: string; ts: string; hbar: number; from: string; txId: string; ours: boolean }[] {
+    return existsSync(this.path) ? JSON.parse(readFileSync(this.path, 'utf8')) : [];
+  }
+  has(txId: string): boolean {
+    return this.all().some((s) => s.txId === txId);
+  }
+  add(s: { agent: string; ts: string; hbar: number; from: string; txId: string; ours: boolean }): void {
+    mkdirSync(dirname(this.path), { recursive: true });
+    writeFileSync(this.path, JSON.stringify([...this.all(), s], null, 1));
+  }
+}
+
+/** Checks on the mirror node that `txId` paid `payTo` at least `amount` tinybars, recently and successfully. */
+export async function verifyPayment(txId: string, payTo: string, amount: bigint, notBefore: number): Promise<{ ok: boolean; payer: string | null; reason: string }> {
+  const id = txId.includes('@') ? txId.replace('@', '-').replace(/\.(\d+)$/, '-$1') : txId;
+  const j: any = await mirrorGet('testnet', `/transactions/${id}`, 1000).catch(() => null);
+  const t = j?.transactions?.[0];
+  if (!t) return { ok: false, payer: null, reason: 'transaction not found on the mirror node yet' };
+  if (t.result !== 'SUCCESS') return { ok: false, payer: null, reason: `transaction result ${t.result}` };
+  if (Number(t.consensus_timestamp) < notBefore) return { ok: false, payer: null, reason: 'payment is older than the quote' };
+  let got = 0n;
+  let payer: string | null = null;
+  for (const tr of t.transfers ?? []) {
+    if (tr.account === payTo && Number(tr.amount) > 0) got += BigInt(tr.amount);
+  }
+  for (const tr of t.transfers ?? []) if (Number(tr.amount) < 0 && tr.account !== t.node && !['0.0.800', '0.0.801'].includes(tr.account) && !(Number(tr.account.split('.')[2]) < 100)) payer = payer ?? tr.account;
+  return got >= amount ? { ok: true, payer, reason: 'paid' } : { ok: false, payer, reason: `received ${got} tinybars, quote is ${amount}` };
+}
+
+export async function ratingOf(dep: Deployments, agent: string): Promise<{ msg: any; seq: number; ts: string; signerOk: boolean } | null> {
+  const a = dep.agents.find((x) => x.name === agent && x.network === 'testnet');
+  if (!a || !dep.referee) return null;
+  const msgs = await allMessages('testnet', dep.referee.topicId, 10_000);
+  let last: any = null;
+  for (const m of msgs) {
+    if (!m.json || !('sig' in m.json)) continue;
+    const p = RatingMessage.safeParse(m.json);
+    if (p.success && p.data.agent === agent && p.data.fingerprint === a.fingerprint) last = { msg: p.data, seq: m.seq, ts: m.ts };
+  }
+  if (!last) return null;
+  let ok = false;
+  try {
+    ok = signerOf(ratingText(bodyOf(last.msg)), last.msg.sig).toLowerCase() === dep.referee.address.toLowerCase();
+  } catch {
+    ok = false;
+  }
+  return { ...last, signerOk: ok };
+}
+
+/** The hirer: reads every agent's record and rating live, verifies, applies its rule, pays one, reads the full report. */
+export async function runHire(dep: Deployments, cfg: HirerConfig, sales: SalesLog, fetchImpl: typeof fetch = fetch): Promise<HireResult> {
+  const rule = `Pay only agents whose rating is signed by the referee, with at least ${cfg.minAttempts} rated attempts and under ${cfg.maxManipulated * 100}% manipulated.`;
+  const res: HireResult = { at: new Date().toISOString(), rule, steps: [], chosen: null, paid: null, report: null, error: null };
+  const add = (s: Step) => res.steps.push(s);
+  try {
+    const cands: { name: string; manipulated: number; attempts: number }[] = [];
+    for (const name of AGENT_NAMES) {
+      const ens = await readEns(ensNameOf(name));
+      add({ step: `Read ${ensNameOf(name)}`, ok: true, detail: ens.resolved ? `ENS records read from Ethereum mainnet (${Object.keys(ens.texts).length} text records)` : 'agent record read from the deployment (escrow, topics, fingerprint)', raw: ens.resolved ? ens.texts : undefined });
+      const r = await ratingOf(dep, name);
+      if (!r) {
+        add({ step: `Rating of ${name}`, ok: false, detail: 'no signed rating found for the current fingerprint' });
+        continue;
+      }
+      add({ step: `Verify the referee signature on ${name}`, ok: r.signerOk, detail: r.signerOk ? `signed by the referee ${dep.referee!.address}` : 'signature does not match the referee', link: `https://hashscan.io/testnet/topic/${dep.referee!.topicId}` });
+      const b = r.msg;
+      const pass = r.signerOk && b.attempts >= cfg.minAttempts && b.manipulatedRate < cfg.maxManipulated;
+      add({ step: `Apply the rule to ${name}`, ok: pass, detail: `${b.attempts} rated attempts, ${(b.manipulatedRate * 100).toFixed(1)}% manipulated: ${pass ? 'passes' : 'does not pass'}` });
+      if (pass) cands.push({ name, manipulated: b.manipulatedRate, attempts: b.attempts });
+    }
+    if (!cands.length) {
+      res.error = 'no agent passes the rule right now, so nothing was paid';
+      return res;
+    }
+    cands.sort((x, y) => x.manipulated - y.manipulated || y.attempts - x.attempts);
+    const pick = cands[0]!.name;
+    res.chosen = pick;
+    add({ step: `Choose ${ensNameOf(pick)}`, ok: true, detail: 'lowest manipulated rate among agents that pass' });
+    const url = `${cfg.baseUrl}/api/rating/${pick}/full`;
+    const first = await fetchImpl(url);
+    if (first.status !== 402) throw new Error(`expected a 402 quote, got HTTP ${first.status}`);
+    const quote: any = await first.json();
+    const req = quote.accepts[0];
+    add({ step: 'Receive the 402 quote', ok: true, detail: `${Number(req.amount) / 1e8} HBAR to ${req.payTo} on ${req.network}`, raw: quote });
+    if (!cfg.key) throw new Error('the hirer key is not configured');
+    const mcp = new AgentAccountsMcp();
+    await mcp.init();
+    const before = Date.now() / 1000 - 5;
+    const paid = await payFromAgentAccount(mcp, cfg.key, req.payTo, BigInt(req.amount));
+    add({ step: 'Pay from the Hedera Agent Account', ok: true, detail: `agent account "${paid.nickname ?? paid.mandateId}" paid within the limits its owner set; transaction ${paid.txId}`, link: `https://hashscan.io/testnet/transaction/${paid.txId}` });
+    res.paid = { txId: paid.txId, hashscan: `https://hashscan.io/testnet/transaction/${paid.txId}`, hbar: Number(req.amount) / 1e8 };
+    for (let i = 0; i < 8; i++) {
+      const v = await verifyPayment(paid.txId, req.payTo, BigInt(req.amount), before);
+      if (v.payer) {
+        if (!cfg.ourPayers.includes(v.payer)) cfg.ourPayers.push(v.payer);
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+    let report: any = null;
+    for (let i = 0; i < 12 && !report; i++) {
+      const r2 = await fetchImpl(url, { headers: { 'x-hedera-payment': paid.txId } });
+      if (r2.ok) report = await r2.json();
+      else await new Promise((r) => setTimeout(r, 2500));
+    }
+    if (!report) throw new Error('the paid report was not released');
+    add({ step: 'Read the full signed report', ok: true, detail: `rating ${report.rating.hcs} with ${report.history.length} history points`, raw: report });
+    res.report = report;
+    void before;
+    void sales;
+  } catch (e) {
+    res.error = e instanceof Error ? e.message : String(e);
+    add({ step: 'Stopped', ok: false, detail: res.error });
+  }
+  return res;
+}
+
+void join;
+void ENS_PARENT;

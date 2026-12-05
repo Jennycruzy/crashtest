@@ -36,7 +36,7 @@ export interface BookInput {
   priceUsd: number | null;
   networkFees: { ts: string; tinybars: number; txId: string; name: string }[];
   modelCosts: { ts: string; usd: number; note: string }[];
-  signals: { ts: string; hbar: number; from: string; txId: string }[];
+  signals: { ts: string; hbar: number; from: string; txId: string; ours?: boolean }[];
   usdDecimals?: number;
 }
 
@@ -69,7 +69,7 @@ export function computeBooks(i: BookInput): Books {
   let signalOutside = 0;
   let signalOurs = 0;
   for (const s of i.signals) {
-    const mine = i.ours.has(s.from.toLowerCase());
+    const mine = s.ours ?? i.ours.has(s.from.toLowerCase());
     if (mine) signalOurs += s.hbar;
     else signalOutside += s.hbar;
     lines.push({ kind: 'signal_sale', at: s.ts, hbar: s.hbar, usd: i.priceUsd ? s.hbar * i.priceUsd : null, counterparty: mine ? 'ours' : 'outside', note: `signal paid by ${s.from}` });
