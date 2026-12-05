@@ -523,5 +523,48 @@
       }
     ],
     "sourcify": "exact_match"
+  },
+  "x402": {
+    "standard": "x402 v2, scheme exact, asset HBAR (0.0.0), settled through the Blocky402 facilitator",
+    "facilitator": "https://api.testnet.blocky402.com",
+    "payTo": "0.0.11744355",
+    "base": "https://crashtest.38-49-219-205.sslip.io/api",
+    "endpoints": [
+      {
+        "method": "POST",
+        "path": "/x402/check",
+        "priceTinybars": "20000000"
+      },
+      {
+        "method": "GET",
+        "path": "/rating/holdfast/full",
+        "priceTinybars": "5000000"
+      }
+    ],
+    "discovery": "https://api.testnet.blocky402.com/discovery/resources?payTo=0.0.11744355",
+    "modelCostPerCheckUsd": "0.00007",
+    "payer": "0.0.11752203 (ours)",
+    "payments": [
+      {
+        "endpoint": "check",
+        "txId": "0.0.7162784@1796512401.812465311",
+        "hashscan": "https://hashscan.io/testnet/transaction/0.0.7162784@1796512401.812465311",
+        "amountTinybars": "20000000",
+        "decisionLog": "0.0.11746211@117"
+      },
+      {
+        "endpoint": "rating",
+        "txId": "0.0.7162784@1796512405.822740734",
+        "hashscan": "https://hashscan.io/testnet/transaction/0.0.7162784@1796512405.822740734",
+        "amountTinybars": "5000000"
+      },
+      {
+        "endpoint": "check",
+        "txId": "0.0.7162784@1796512566.498613211",
+        "hashscan": "https://hashscan.io/testnet/transaction/0.0.7162784@1796512566.498613211",
+        "amountTinybars": "20000000",
+        "decisionLog": "0.0.11746211@118"
+      }
+    ]
   }
 }
