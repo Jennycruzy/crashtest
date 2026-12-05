@@ -265,6 +265,25 @@
     ],
     "fundTx": "0.0.10978103@1796508721.362450831",
     "fundedHbar": 1,
-    "sourcify": "exact_match"
+    "sourcify": "exact_match",
+    "refused": [
+      {
+        "attempt": "0.2 HBAR to an allowed agent (over the 0.1 HBAR per-payment cap)",
+        "amountTinybars": "20000000",
+        "txId": "0.0.10978611@1796509002.452530279",
+        "result": "CONTRACT_REVERT_EXECUTED",
+        "hashscan": "https://hashscan.io/mainnet/transaction/0.0.10978611@1796509002.452530279",
+        "to": "0.0.10978103",
+        "reason": "OverPerPayment"
+      }
+    ],
+    "payment": {
+      "txId": "0.0.10978611@1796508973.330961345",
+      "hashscan": "https://hashscan.io/mainnet/transaction/0.0.10978611@1796508973.330961345",
+      "amountTinybars": "5000000",
+      "to": "0.0.10978103",
+      "result": "SUCCESS"
+    },
+    "ownerNetOutflowHbar": 4.49441506
   }
 }
