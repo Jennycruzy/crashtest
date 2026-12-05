@@ -273,4 +273,11 @@ contract ScheduleTest is Base {
     }
 
     event FloatLeft(uint256 hbarTinybars);
+
+    function test_scheduled_checkpoint_asks_for_the_documented_gas() public {
+        _auto();
+        esc.checkpoint();
+        assertEq(hss.lastGas(), esc.CHECKPOINT_GAS());
+        assertEq(esc.CHECKPOINT_GAS(), 1_800_000);
+    }
 }

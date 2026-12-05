@@ -55,7 +55,9 @@ contract CrashTestEscrow {
     uint256 public constant RETIRE_QUIET = 7 days;
     uint256 public constant PUSH_GAS = 50_000;
     uint256 public constant SCHEDULE_GAS = 400_000;
-    uint256 public constant CHECKPOINT_GAS = 2_500_000;
+    /// The contract pre-pays gas limit x gas price from its HBAR float when it schedules a call, so the
+    /// float must cover about 0.002 HBAR per 1,000 gas of the limit (3.5 HBAR for a checkpoint).
+    uint256 public constant CHECKPOINT_GAS = 1_800_000;
     /// A scheduled call runs in a block stamped a second or two before its consensus second, so it is
     /// scheduled a few seconds after the moment it needs to be due.
     uint256 public constant SCHEDULE_SLACK = 5;
