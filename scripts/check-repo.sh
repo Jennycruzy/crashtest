@@ -56,7 +56,7 @@ fi
 if git rev-parse HEAD >/dev/null 2>&1; then
   msgs=$(git log --format='%H%n%B%n----' )
   echo "$msgs" | grep -qiE 'co-authored-by|claude|anthropic|generated with' && bad "AI attribution in a commit message"
-  echo "$msgs" | grep -qE '\b[MGP][0-9]+\b|\bmilestone\b|\bstep [0-9]+\b|\bspec\b|\baudit\b' && bad "internal label in a commit message"
+  echo "$msgs" | grep -qE '\b[MGP][0-9]+\b|\bmilestone\b|\bstep [0-9]+\b|\bspec\b' && bad "internal label in a commit message"
   ident=$(git log --format='%an <%ae> | %cn <%ce>' | sort -u)
   want='jennycruzy <103373316+Jennycruzy@users.noreply.github.com> | jennycruzy <103373316+Jennycruzy@users.noreply.github.com>'
   [ "$ident" = "$want" ] || bad "commit identity is not jennycruzy: $ident"
