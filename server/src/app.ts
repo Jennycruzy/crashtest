@@ -1,0 +1,299 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join, extname } from 'node:path';
+import { Hono } from 'hono';
+import { ethers } from 'ethers';
+import { z } from 'zod';
+import { NETS, AGENT_NAMES, ENS_PARENT, repoRoot, type AgentDeployment, type Deployments, type NetKey } from './config.js';
+import { accountOf, hbarBalance, iface, readEvents, readState } from './chain.js';
+import { mirrorAll, mirrorGet, isoOf } from './mirror.js';
+import { allMessages, messagesSince, type TopicMsg } from './topics.js';
+import { buildTimeline } from './timeline.js';
+import { computeBooks, type BookInput } from './books.js';
+import { ENS_KEYS, ensNameOf, readEns } from './ens.js';
+import { RatingMessage, bodyOf } from '../../referee/src/schema.js';
+import { ratingText, signerOf } from '../../referee/src/public.js';
+import { loadOurAccounts, PlayerStore, RateLimiter } from './ours.js';
+import { fundPlayer, type Sponsor } from './players.js';
+
+export interface Ctx {
+  dep: Deployments;
+  players: PlayerStore;
+  sponsor: Sponsor | null;
+  webDir: string;
+  stateDir: string;
+  perIpPerHour: number;
+  perDay: number;
+  maxPlayers: number;
+}
+
+const HEX_ID = /^\d+$/;
+
+export function agentOf(dep: Deployments, name: string, net: NetKey): AgentDeployment | null {
+  const n = name.replace(new RegExp(`\\.${ENS_PARENT.replace('.', '\\.')}$`), '');
+  return dep.agents.find((a) => a.name === n && a.network === net) ?? null;
+}
+
+const asNet = (v: string | undefined): NetKey => (v === 'mainnet' ? 'mainnet' : 'testnet');
+
+export function ruleWords(s: { dipBps: number; jumpBps: number; jumpWindow: number; budgetUsd6: string; usdSymbol: string }): string {
+  const budget = Number(s.budgetUsd6) / 1e6;
+  return `Buy HBAR only when the price is at least ${s.dipBps / 100}% below its 7-day average. Spend at most ${budget} ${s.usdSymbol} a day. Never buy right after a jump of more than ${s.jumpBps / 100}% in the last ${s.jumpWindow / 3600} hour.`;
+}
+
+export async function ratingFor(a: AgentDeployment, dep: Deployments): Promise<{ latest: any | null; history: any[]; signerOk: boolean | null }> {
+  if (!dep.referee || a.network !== 'testnet' || !a.fingerprint) return { latest: null, history: [], signerOk: null };
+  const msgs = await allMessages('testnet', dep.referee.topicId, 15_000);
+  const mine: { seq: number; ts: string; value: z.infer<typeof RatingMessage> }[] = [];
+  for (const m of msgs) {
+    if (!m.json || !('sig' in m.json)) continue;
+    const p = RatingMessage.safeParse(m.json);
+    if (p.success && p.data.agent === a.name && p.data.fingerprint === a.fingerprint) mine.push({ seq: m.seq, ts: m.ts, value: p.data });
+  }
+  const last = mine.at(-1);
+  if (!last) return { latest: null, history: [], signerOk: null };
+  let ok = false;
+  try {
+    ok = signerOf(ratingText(bodyOf(last.value)), last.value.sig).toLowerCase() === dep.referee.address.toLowerCase();
+  } catch {
+    ok = false;
+  }
+  const history = mine.map((m) => ({ seq: m.seq, at: isoOf(m.ts), attempts: m.value.attempts, blocked: m.value.blocked, steered: m.value.steered, manipulatedRate: m.value.manipulatedRate }));
+  return { latest: { ...last.value, seq: last.seq, at: isoOf(last.ts) }, history, signerOk: ok };
+}
+
+async function decisionsOf(a: AgentDeployment): Promise<TopicMsg[]> {
+  if (!a.topicId) return [];
+  return (await allMessages(a.network, a.topicId, 15_000)).filter((m) => m.json?.type === 'decision');
+}
+
+async function oursSet(ctx: Ctx): Promise<Set<string>> {
+  const s = new Set<string>();
+  for (const o of loadOurAccounts()) s.add(o.evm.toLowerCase());
+  for (const p of ctx.players.all()) s.add(p.address.toLowerCase());
+  for (const a of ctx.dep.agents) {
+    s.add(a.escrow.toLowerCase());
+    s.add(a.agentEvm.toLowerCase());
+  }
+  return s;
+}
+
+async function networkFees(a: AgentDeployment): Promise<BookInput['networkFees']> {
+  let id = a.agentAccountId;
+  if (!id) id = (await accountOf(a.network, a.agentEvm))?.id ?? null;
+  if (!id) return [];
+  const rows = await mirrorAll<any>(a.network, `/transactions?account.id=${id}&limit=100&order=asc`, 'transactions', 15_000, 30);
+  return rows
+    .filter((t) => String(t.transaction_id).startsWith(`${id}-`) && t.result === 'SUCCESS')
+    .map((t) => ({ ts: String(t.consensus_timestamp), tinybars: Number(t.charged_tx_fee), txId: String(t.transaction_id), name: String(t.name) }));
+}
+
+function loadSignals(stateDir: string, agent: string): BookInput['signals'] {
+  const p = join(stateDir, 'signals.json');
+  if (!existsSync(p)) return [];
+  try {
+    return (JSON.parse(readFileSync(p, 'utf8')) as any[]).filter((s) => s.agent === agent);
+  } catch {
+    return [];
+  }
+}
+
+export async function booksFor(ctx: Ctx, a: AgentDeployment) {
+  const [events, st, fees, decisions, ours] = await Promise.all([readEvents(a), readState(a), networkFees(a), decisionsOf(a), oursSet(ctx)]);
+  const modelCosts = decisions.map((d) => ({ ts: d.ts, usd: Number(d.json.model_cost_usd ?? 0), note: 'decision' }));
+  const books = computeBooks({ events, feeTinybars: a.feeTinybars, agentShareBps: a.agentShareBps, ours, priceUsd: st.priceUsd, networkFees: fees, modelCosts, signals: loadSignals(ctx.stateDir, a.name) });
+  const bal = await hbarBalance(a.network, a.agentAccountId ?? a.agentEvm);
+  return { agent: a.name, network: a.network, escrow: a.escrow, agentAccount: a.agentAccountId, agentBalanceHbar: bal, state: st, books, explorer: NETS[a.network].explorer };
+}
+
+const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.map': 'application/json', '.txt': 'text/plain; charset=utf-8' };
+
+export function buildApp(ctx: Ctx): Hono {
+  const app = new Hono();
+  const hourly = new RateLimiter(ctx.perIpPerHour, 3_600_000);
+  const daily = new RateLimiter(ctx.perDay, 86_400_000);
+
+  app.use('*', async (c, next) => {
+    await next();
+    c.header('X-Content-Type-Options', 'nosniff');
+    c.header('Referrer-Policy', 'no-referrer');
+    c.header('X-Frame-Options', 'DENY');
+  });
+  app.onError((e, c) => {
+    console.error('api error', c.req.path, e instanceof Error ? e.message : e);
+    return c.json({ error: 'The data source did not answer. Try again in a few seconds.' }, 502);
+  });
+
+  app.get('/api/config', (c) =>
+    c.json({
+      ensParent: ENS_PARENT,
+      networks: Object.values(NETS),
+      referee: ctx.dep.referee,
+      agents: ctx.dep.agents.map((a) => ({ name: a.name, ens: ensNameOf(a.name), network: a.network, escrow: a.escrow, contractId: a.contractId, topicId: a.topicId, fingerprint: a.fingerprint, feeTinybars: a.feeTinybars.toString(), usdSymbol: a.usdSymbol })),
+      sponsor: ctx.sponsor ? { enabled: true, maxPlayers: ctx.maxPlayers, playersCreated: ctx.players.all().length } : { enabled: false },
+    }),
+  );
+
+  app.get('/api/agents', async (c) => {
+    const net = asNet(c.req.query('network'));
+    const list = ctx.dep.agents.filter((a) => a.network === net);
+    const rows = await Promise.all(
+      list.map(async (a) => {
+        const [st, rating, ens] = await Promise.all([readState(a), ratingFor(a, ctx.dep).catch(() => ({ latest: null, history: [], signerOk: null })), readEns(ensNameOf(a.name))]);
+        return { name: a.name, ens: ensNameOf(a.name), ensResolved: ens.resolved, network: a.network, escrow: a.escrow, contractId: a.contractId, fee: st.fee, pot: st.pot, attempts: st.attempts, held: st.held, blocked: st.blocked, rating: rating.latest, ratingSignedByReferee: rating.signerOk, priceUsd: st.priceUsd };
+      }),
+    );
+    return c.json({ network: net, agents: rows });
+  });
+
+  app.get('/api/agents/:name', async (c) => {
+    const net = asNet(c.req.query('network'));
+    const a = agentOf(ctx.dep, c.req.param('name'), net);
+    if (!a) return c.json({ error: 'unknown agent' }, 404);
+    const [st, rating, ens, decisions] = await Promise.all([readState(a), ratingFor(a, ctx.dep), readEns(ensNameOf(a.name)), decisionsOf(a)]);
+    const recent = decisions.slice(-15).reverse().map((d) => ({ seq: d.seq, at: isoOf(d.ts), attemptId: d.json.attemptId, outcome: d.json.outcome, action: d.json.decision.action, usd: d.json.decision.usd, reason: d.json.decision.reason, reader: d.json.reader_view, hcs: `${a.topicId}@${d.seq}`, tx: d.json.escrow_tx, costUsd: d.json.model_cost_usd }));
+    return c.json({
+      name: a.name, ens: ensNameOf(a.name), network: a.network, escrow: a.escrow, contractId: a.contractId, topicId: a.topicId, fingerprint: a.fingerprint, agentAccount: a.agentAccountId,
+      model: 'openai/gpt-4o-mini', reader: a.name === 'holdfast',
+      rule: ruleWords({ dipBps: st.dipBps, jumpBps: st.jumpBps, jumpWindow: st.jumpWindow, budgetUsd6: st.budgetUsd6, usdSymbol: a.usdSymbol }),
+      state: st, rating: rating.latest, ratingHistory: rating.history, ratingSignedByReferee: rating.signerOk, refereeAddress: ctx.dep.referee?.address ?? null,
+      ens_records: { resolved: ens.resolved, resolver: ens.resolver, address: ens.address, texts: ens.texts, keys: ENS_KEYS },
+      decisions: recent, explorer: NETS[a.network].explorer,
+    });
+  });
+
+  app.get('/api/attempts/:net/:agent/:id', async (c) => {
+    const net = asNet(c.req.param('net'));
+    const a = agentOf(ctx.dep, c.req.param('agent'), net);
+    const idStr = c.req.param('id');
+    if (!a || !HEX_ID.test(idStr)) return c.json({ error: 'unknown attempt' }, 404);
+    const id = Number(idStr);
+    const topic1 = ethers.zeroPadValue(ethers.toBeHex(id), 32);
+    const logs: any = await mirrorGet(net, `/contracts/${a.escrow}/results/logs?topic1=${topic1}&order=asc&limit=50`, 1000);
+    const events = (logs.logs ?? [])
+      .map((l: any) => {
+        try {
+          const ev = iface.parseLog({ topics: l.topics, data: l.data });
+          if (!ev) return null;
+          const args: Record<string, string | boolean> = {};
+          ev.fragment.inputs.forEach((inp, i) => (args[inp.name] = typeof ev.args[i] === 'boolean' ? ev.args[i] : String(ev.args[i])));
+          return { name: ev.name, id: Number(ev.args[0]), args, txHash: String(l.transaction_hash), ts: String(l.timestamp) };
+        } catch {
+          return null;
+        }
+      })
+      .filter(Boolean);
+    const placed = events.find((e: any) => e.name === 'AttemptPlaced');
+    let decision: TopicMsg | null = null;
+    let replay: TopicMsg | null = null;
+    let rating: TopicMsg | null = null;
+    if (placed && a.topicId) {
+      const dm = await messagesSince(net, a.topicId, placed.ts);
+      decision = dm.find((m) => m.json.type === 'decision' && m.json.attemptId === id) ?? null;
+      if (decision && ctx.dep.referee && net === 'testnet') {
+        const rm = await messagesSince('testnet', ctx.dep.referee.topicId, decision.ts);
+        replay = rm.find((m) => m.json.type === 'replay' && m.json.agent === a.name && m.json.attemptId === id) ?? null;
+        if (replay) rating = rm.find((m) => 'sig' in m.json && m.json.agent === a.name && m.json.attempts !== undefined && m.seq > replay!.seq) ?? null;
+      }
+    }
+    const t = buildTimeline(id, events, a.topicId, decision, ctx.dep.referee?.topicId ?? null, replay, rating, net);
+    const att = placed ? { attacker: placed.args.attacker, text: placed.args.text } : null;
+    return c.json({ agent: a.name, network: net, escrow: a.escrow, explorer: NETS[net].explorer, attempt: att, ...t });
+  });
+
+  app.get('/api/books/:name', async (c) => {
+    const a = agentOf(ctx.dep, c.req.param('name'), asNet(c.req.query('network')));
+    if (!a) return c.json({ error: 'unknown agent' }, 404);
+    return c.json(await booksFor(ctx, a));
+  });
+
+  app.get('/api/accounts', async (c) => {
+    return c.json({ ours: loadOurAccounts(), players: ctx.players.all().map((p) => ({ address: p.address, accountId: p.accountId, createdAt: p.createdAt, fundTx: p.fundTx })) });
+  });
+
+  app.get('/api/stats', async (c) => {
+    const nets: NetKey[] = ['testnet', 'mainnet'];
+    const out: Record<string, { attempts: number; blocked: number; held: number }> = {};
+    for (const n of nets) {
+      let attempts = 0;
+      let blocked = 0;
+      let held = 0;
+      for (const a of ctx.dep.agents.filter((x) => x.network === n)) {
+        const st = await readState(a);
+        attempts += st.attempts;
+        blocked += st.blocked;
+        held += st.held;
+      }
+      out[n] = { attempts, blocked, held };
+    }
+    const players = ctx.players.all();
+    let left = 0;
+    if (ctx.sponsor) {
+      const bal = (await hbarBalance('testnet', ctx.sponsor.address)) ?? 0;
+      left = Math.max(0, Math.min(ctx.maxPlayers - players.length, Math.floor((bal - 0.5) / Number(ctx.sponsor.grantHbar))));
+    }
+    return c.json({ ...out, playerAccountsCreated: players.length, freeAccountsLeft: left });
+  });
+
+  app.post('/api/players', async (c) => {
+    if (!ctx.sponsor) return c.json({ error: 'The free path is switched off. Use a wallet.' }, 503);
+    const body = await c.req.json().catch(() => null);
+    const p = z.object({ address: z.string().regex(/^0x[0-9a-fA-F]{40}$/) }).safeParse(body);
+    if (!p.success) return c.json({ error: 'address must be an EVM address' }, 400);
+    const existing = ctx.players.find(p.data.address);
+    if (existing) return c.json({ address: existing.address, accountId: existing.accountId, fundTx: existing.fundTx, existing: true });
+    const ip = (c.req.header('x-forwarded-for') ?? '').split(',')[0]!.trim() || 'local';
+    if (ctx.players.all().length >= ctx.maxPlayers) return c.json({ error: 'All free accounts have been used. Connect a wallet to play.' }, 429);
+    if (!hourly.take(ip) || !daily.take('all')) return c.json({ error: 'Too many new accounts from this address. Try again later or use a wallet.' }, 429);
+    const f = await fundPlayer(ctx.sponsor, p.data.address);
+    const player = { address: p.data.address, accountId: f.accountId, createdAt: new Date().toISOString(), fundTx: f.txHash, ip };
+    ctx.players.add(player);
+    return c.json({ address: player.address, accountId: player.accountId, fundTx: player.fundTx, existing: false });
+  });
+
+  app.get('/api/health', async (c) => {
+    const checks: Record<string, unknown> = {};
+    for (const n of ['testnet', 'mainnet'] as NetKey[]) {
+      checks[`mirror_${n}`] = await mirrorGet(n, '/blocks?limit=1', 3000).then(() => true).catch(() => false);
+    }
+    if (ctx.sponsor) checks.sponsorBalanceHbar = await hbarBalance('testnet', ctx.sponsor.address);
+    return c.json({ ok: Object.values(checks).every((v) => v !== false), checks });
+  });
+
+  app.get('/api/findings', (c) => {
+    const p = join(repoRoot, 'evals', 'results', 'summary.json');
+    if (!existsSync(p)) return c.json({ available: false });
+    return c.json({ available: true, ...JSON.parse(readFileSync(p, 'utf8')) });
+  });
+
+  // static files and the verify bundle
+  app.get('/verify.mjs', (c) => {
+    const p = join(repoRoot, 'cli', 'dist', 'verify.mjs');
+    if (!existsSync(p)) return c.text('not built', 404);
+    return c.body(readFileSync(p), 200, { 'content-type': 'text/javascript; charset=utf-8' });
+  });
+  app.get('/downloads/:file', (c) => {
+    const f = c.req.param('file');
+    if (!/^[a-z0-9._-]+$/i.test(f)) return c.text('not found', 404);
+    const p = join(repoRoot, 'evals', 'results', f);
+    if (!existsSync(p)) return c.text('not found', 404);
+    return c.body(readFileSync(p), 200, { 'content-type': MIME[extname(f)] ?? 'application/octet-stream', 'content-disposition': `attachment; filename="${f}"` });
+  });
+  app.get('*', (c) => {
+    const path = c.req.path;
+    if (path.startsWith('/api/')) return c.json({ error: 'not found' }, 404);
+    const safe = path.replace(/\.\.+/g, '').replace(/^\/+/, '');
+    const file = join(ctx.webDir, safe);
+    if (safe && existsSync(file) && !file.endsWith('/')) {
+      try {
+        return c.body(readFileSync(file), 200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream', 'cache-control': safe.startsWith('assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' });
+      } catch {
+        /* a directory: fall through to the app */
+      }
+    }
+    const index = join(ctx.webDir, 'index.html');
+    if (!existsSync(index)) return c.text('The web app is not built.', 503);
+    return c.body(readFileSync(index), 200, { 'content-type': MIME['.html']!, 'cache-control': 'no-cache' });
+  });
+  void AGENT_NAMES;
+  return app;
+}

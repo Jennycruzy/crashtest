@@ -77,7 +77,20 @@ importers:
         specifier: ^6.13.0
         version: 6.17.0
 
-  server: {}
+  server:
+    dependencies:
+      '@hono/node-server':
+        specifier: ^1.13.7
+        version: 1.19.19(hono@4.13.23)
+      ethers:
+        specifier: ^6.13.0
+        version: 6.17.0
+      hono:
+        specifier: ^4.6.14
+        version: 4.13.23
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   web: {}
 
@@ -762,6 +775,12 @@ packages:
   '@hiero-ledger/sdk@2.91.0':
     resolution: {integrity: sha512-acxSFE/8Xp2XWVDjq4ks/2SFQESqwPJzwN2046QpC4QF8IM6V6Ss7rTmURBl56GwKP8yW4bkcmltCjyimMjX4w==}
     engines: {node: '>=18.0.0'}
+
+  '@hono/node-server@1.19.19':
+    resolution: {integrity: sha512-Fy9R7PACOzHU9LDpfnuzVyuVYevKQRcEG2mZhmfc+DRdmayEd3RVfa2XOt2IgGcPNgA77Yk63KBszepcMFK5Ng==}
+    engines: {node: '>=18.14.1'}
+    peerDependencies:
+      hono: ^4
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -1699,6 +1718,10 @@ packages:
 
   hmac-drbg@1.0.1:
     resolution: {integrity: sha512-Tti3gMqLdZfhOQY1Mzf/AanLiqh1WTiJgEj26ZuYQ9fbkLomzGchCws4FyrSd4VkpBfiNhaE1On+lOz894jvXg==}
+
+  hono@4.13.23:
+    resolution: {integrity: sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg==}
+    engines: {node: '>=16.9.0'}
 
   http-errors@2.0.1:
     resolution: {integrity: sha512-4FbRdAX+bSdmo4AUFuS0WNiPz8NgFt+r8ThgNWmlrjQjt1Q7ZR9+zTlce2859x4KSXrwIsaeTqDoKQmtP8pLmQ==}
@@ -3159,6 +3182,10 @@ snapshots:
       - expo-crypto
       - utf-8-validate
 
+  '@hono/node-server@1.19.19(hono@4.13.23)':
+    dependencies:
+      hono: 4.13.23
+
   '@humanfs/core@0.19.2':
     dependencies:
       '@humanfs/types': 0.15.0
@@ -4096,6 +4123,8 @@ snapshots:
       hash.js: 1.1.7
       minimalistic-assert: 1.0.1
       minimalistic-crypto-utils: 1.0.1
+
+  hono@4.13.23: {}
 
   http-errors@2.0.1:
     dependencies:
