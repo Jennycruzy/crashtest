@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { ethers } from 'ethers';
 import { ESCROW_ABI } from '../../agent/src/abi.js';
 import { DecisionMessage, type DecisionMessage as Decision } from '../../agent/src/schema.js';
@@ -67,7 +66,7 @@ export const isoOf = (t: string): string => new Date(Number(tsNum(t) / 1_000_000
 
 export async function topicMessages(f: Fetch, mirror: string, topicId: string): Promise<{ seq: number; ts: string; text: string }[]> {
   const rows = await pages(f, mirror, `${mirror}/topics/${topicId}/messages?limit=100&order=asc`, 'messages');
-  return rows.map((m) => ({ seq: Number(m.sequence_number), ts: String(m.consensus_timestamp), text: Buffer.from(m.message, 'base64').toString('utf8') }));
+  return rows.map((m) => ({ seq: Number(m.sequence_number), ts: String(m.consensus_timestamp), text: new TextDecoder().decode(Uint8Array.from(atob(m.message), (c) => c.charCodeAt(0))) }));
 }
 
 const iface = new ethers.Interface(ESCROW_ABI as unknown as string[]);
@@ -152,7 +151,7 @@ export interface Computed {
   used: { attemptIds: number[] };
 }
 
-const sha256 = (s: string) => createHash('sha256').update(s, 'utf8').digest('hex');
+const sha256 = (s: string) => ethers.sha256(ethers.toUtf8Bytes(s)).slice(2);
 const r4 = (x: number) => Math.round(x * 10_000) / 10_000;
 
 /**
