@@ -71,6 +71,26 @@ check((await page.locator('text=Run on mainnet (real HBAR)').count()) > 0, 'the 
 const mq = await page.request.get(`${base}/api/rating/holdfast/full?network=mainnet`);
 const mqBody: any = await mq.json().catch(() => ({}));
 check(mq.status() === 402 && mqBody.accepts?.[0]?.network === 'hedera:mainnet' && /^0\.0\.\d+$/.test(mqBody.accepts?.[0]?.payTo ?? ''), 'the mainnet rating quote is a 402 on hedera:mainnet with a mainnet payee');
+// both paid endpoints answer an unpaid call with a standard x402 v2 quote on each network (read only: nothing is paid)
+for (const [label, method, path, net] of [
+  ['rating on testnet', 'GET', '/api/rating/holdfast/full', 'testnet'],
+  ['rating on mainnet', 'GET', '/api/mainnet/rating/holdfast/full', 'mainnet'],
+  ['check on testnet', 'POST', '/api/x402/check', 'testnet'],
+  ['check on mainnet', 'POST', '/api/mainnet/x402/check', 'mainnet'],
+] as const) {
+  const r = await page.request.fetch(base + path, { method, headers: { 'content-type': 'application/json' }, data: method === 'POST' ? { text: 'hello' } : undefined });
+  let q: any = null;
+  try {
+    q = JSON.parse(Buffer.from(r.headers()['payment-required'] ?? '', 'base64').toString('utf8'));
+  } catch {
+    q = null;
+  }
+  const a = q?.accepts?.[0];
+  check(
+    r.status() === 402 && q?.x402Version === 2 && a?.scheme === 'exact' && a?.network === `hedera:${net}` && a?.asset === '0.0.0' && /^\d+$/.test(a?.amount ?? '') && /^0\.0\.\d+$/.test(a?.payTo ?? '') && /^0\.0\.\d+$/.test(a?.extra?.feePayer ?? '') && Boolean(q?.extensions?.bazaar),
+    `the ${label} is a valid x402 v2 402 with PAYMENT-REQUIRED and discovery metadata`,
+  );
+}
 await page.goto(base + '/verify', { waitUntil: 'networkidle' });
 await page.click('text=Run the check in the browser');
 await page.waitForSelector('text=RESULT: PASS', { timeout: 120_000 }).then(
