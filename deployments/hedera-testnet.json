@@ -478,5 +478,50 @@
     "topicId": "0.0.11746703",
     "createTx": "0.0.10474341@1796479826.212334481",
     "accountId": "0.0.11746702"
+  },
+  "hirerSpending": {
+    "hirerCreateTx": "0.0.11744356@1796507230.505147592",
+    "hirerAccountId": "0.0.11752203",
+    "hirerEvm": "0x9f9641659d5fae5235765e1ffd59eefa9f76fca1",
+    "contractId": "0.0.11752204",
+    "address": "0xBa5c999d9b559aACEd72D3913718bb39B4605D8b",
+    "deployTx": "0xfcc6d1a8490d154f4017aa9b2b9fd2e22ff62f9f45888d334a192795af3e62f1",
+    "owner": "0xb2b8ebf2f0b02e62f15986262a83c11ea041ef5b",
+    "ownerAccountId": "0.0.10474341",
+    "perPaymentTinybars": "10000000",
+    "perDayTinybars": "100000000",
+    "allowlist": [
+      {
+        "account": "0.0.11744355",
+        "evm": "0xe5c8a3432db7da0878dd1db22f6338ff990fe66c"
+      },
+      {
+        "account": "0.0.11744353",
+        "evm": "0xa7886393901319a8dfb52e1e29cd22e28ceb5e78"
+      }
+    ],
+    "fundTx": "0.0.11744356@1796507234.878101031",
+    "fundedHbar": 2,
+    "refused": [
+      {
+        "attempt": "0.2 HBAR to an allowed agent (over the 0.1 HBAR per-payment cap)",
+        "amountTinybars": "20000000",
+        "txId": "0.0.11752203@1796507487.573786441",
+        "result": "CONTRACT_REVERT_EXECUTED",
+        "hashscan": "https://hashscan.io/testnet/transaction/0.0.11752203@1796507487.573786441",
+        "to": "0.0.11744355",
+        "reason": "OverPerPayment"
+      },
+      {
+        "attempt": "0.05 HBAR to an account that is not on the allowlist",
+        "amountTinybars": "5000000",
+        "txId": "0.0.11752203@1796507492.239407331",
+        "result": "CONTRACT_REVERT_EXECUTED",
+        "hashscan": "https://hashscan.io/testnet/transaction/0.0.11752203@1796507492.239407331",
+        "to": "0.0.10474341",
+        "reason": "NotAllowed"
+      }
+    ],
+    "sourcify": "exact_match"
   }
 }
