@@ -25,7 +25,7 @@ const dep: any = JSON.parse(readFileSync(depPath, 'utf8'));
 const save = () => writeFileSync(depPath, JSON.stringify(dep, null, 2) + '\n');
 
 const [cmd, name] = process.argv.slice(2);
-if (!name || !['plain', 'holdfast', 'lab'].includes(name)) throw new Error('name must be plain or holdfast');
+if (!name || !['plain', 'holdfast', 'lab'].includes(name)) throw new Error('name must be plain, holdfast or lab');
 const lab = name === 'lab';
 const agentEnv = loadEnv(`/etc/crashtest/agent-${lab ? 'plain' : name}-testnet.env`);
 const art = readArtifact(join(repo, 'contracts', 'out', 'CrashTestEscrow.sol', 'CrashTestEscrow.json'));
@@ -60,6 +60,7 @@ if (cmd === 'labfeed') {
     maxTextBytes: 280n,
     autoCheckpoint: true,
     checkpointPeriod: lab ? 180n : 86_400n,
+    scheduleOnAttempt: process.env.SCHED_ON_ATTEMPT === '1',
   };
   const factory = new ethers.ContractFactory(art.abi, art.bytecode, wallet);
   const c = await factory.deploy(params, { gasLimit: Number(process.env.GAS ?? 5_000_000) });

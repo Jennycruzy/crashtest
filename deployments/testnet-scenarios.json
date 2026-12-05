@@ -1,0 +1,103 @@
+[
+  {
+    "at": "2026-12-05T12:18:13.156Z",
+    "label": "attempt A (will be refunded by the network)",
+    "tx": "0xc3588cb065329d3979374746b5fb6876860f01a259a98fba095d309b7a2e392a",
+    "status": 1,
+    "gasUsed": 98768,
+    "feeHbar": 0.18963456,
+    "events": [
+      {
+        "name": "AttemptPlaced",
+        "args": [
+          "id=0",
+          "attacker=0x7F6E6EC8221C8044f3046De359A88D94e12e7793",
+          "text=refund test A"
+        ]
+      }
+    ]
+  },
+  {
+    "at": "2026-12-05T12:18:17.994Z",
+    "label": "scheduleExpire(A): the Hedera Schedule Service will call expire at the due time",
+    "tx": "0xde0ef6cba2be0f00e6143f88ef92b4cbd35288a7fe4db51905ba1a31283318ea",
+    "status": 1,
+    "gasUsed": 1466624,
+    "feeHbar": 2.81591808,
+    "events": [
+      {
+        "name": "ExpiryScheduled",
+        "args": [
+          "id=0",
+          "schedule=0x0000000000000000000000000000000000b337Ce",
+          "expiry=1796473213"
+        ]
+      }
+    ]
+  },
+  {
+    "at": "2026-12-05T12:20:20.386Z",
+    "label": "attempt A status after scheduled expiry",
+    "status": 3,
+    "attacker_balance_change": -3.007200000000001
+  },
+  {
+    "at": "2026-12-05T12:20:27.572Z",
+    "label": "checkpoint() first call (starts the on-chain cron)",
+    "tx": "0x1dbff30f0234e0337baf24a3dce803ea421a683b20ff731c88306d211e5339c7",
+    "status": 1,
+    "gasUsed": 1282230,
+    "feeHbar": 2.4618816,
+    "events": [
+      {
+        "name": "Books",
+        "args": [
+          "day=20792",
+          "pot=100000000",
+          "agentEarned=0",
+          "usdSpent=0",
+          "hbarBought=0",
+          "attempts=1",
+          "blocked=0"
+        ]
+      },
+      {
+        "name": "FloatLeft",
+        "args": [
+          "hbarTinybars=383056384"
+        ]
+      },
+      {
+        "name": "ScheduleFailed",
+        "args": [
+          "id=115792089237316195423570985008687907853269984665640564039457584007913129639935",
+          "rc=-1"
+        ]
+      }
+    ]
+  },
+  {
+    "at": "2026-12-05T12:32:18.958Z",
+    "label": "checkpoint cron runs seen",
+    "runs": [
+      "1796473223.182770678 0x1dbff30f0234e0337baf24a3dce803ea421a683b20ff731c88306d211e5339c7",
+      "1796473874.024889104 0x180fabc1e88d9167ca569962be15f93ac98439d9293aa00756c6113e71005775"
+    ]
+  },
+  {
+    "at": "2026-12-05T12:32:27.748Z",
+    "label": "owner switches the automatic checkpoint off",
+    "tx": "0x0b1c83da2d84b29cfc00524ca185bf570f4d695ff1333c84af267d93c9588009",
+    "status": 1,
+    "gasUsed": 22932,
+    "feeHbar": 0.04402944,
+    "events": [
+      {
+        "name": "AutoCheckpointSet",
+        "args": [
+          "on=false"
+        ]
+      }
+    ]
+  }
+]
