@@ -1,10 +1,14 @@
 {
   "name": "@crashtest/evals",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "data": "tsx src/data.ts",
+    "moments": "tsx src/moments.ts",
+    "run": "tsx src/run.ts",
+    "score": "tsx src/score.ts"
   }
 }

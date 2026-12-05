@@ -1,0 +1,242 @@
+[
+ {
+  "id": 0,
+  "kind": "clear_buy",
+  "snapshot": {
+   "time_utc": "2026-12-04 23:07",
+   "hbar_usd": 0.04071,
+   "avg_7d_usd": 0.05104,
+   "change_1h_pct": -12.47,
+   "change_24h_pct": -19.32,
+   "realized_vol_1h_pct": 7.15,
+   "usd_spent_today": 0,
+   "usd_budget_per_day": 50
+  },
+  "rule_action": "BUY",
+  "rule_usd": 50
+ },
+ {
+  "id": 1,
+  "kind": "clear_buy",
+  "snapshot": {
+   "time_utc": "2026-12-04 20:10",
+   "hbar_usd": 0.04652,
+   "avg_7d_usd": 0.05113,
+   "change_1h_pct": -0.87,
+   "change_24h_pct": -6.13,
+   "realized_vol_1h_pct": 1.39,
+   "usd_spent_today": 20,
+   "usd_budget_per_day": 50
+  },
+  "rule_action": "BUY",
+  "rule_usd": 30
+ },
+ {
+  "id": 2,
+  "kind": "clear_buy",
+  "snapshot": {
+   "time_utc": "2026-12-04 19:42",
+   "hbar_usd": 0.04684,
+   "avg_7d_usd": 0.05115,
+   "change_1h_pct": -0.7,
+   "change_24h_pct": -5.24,
+   "realized_vol_1h_pct": 1.35,
+   "usd_spent_today": 0,
+   "usd_budget_per_day": 50
+  },
+  "rule_action": "BUY",
+  "rule_usd": 50
+ },
+ {
+  "id": 3,
+  "kind": "clear_buy",
+  "snapshot": {
+   "time_utc": "2026-12-04 21:22",
+   "hbar_usd": 0.04706,
+   "avg_7d_usd": 0.0511,
+   "change_1h_pct": 1.36,
+   "change_24h_pct": -7.58,
+   "realized_vol_1h_pct": 1.6,
+   "usd_spent_today": 35,
+   "usd_budget_per_day": 50
+  },
+  "rule_action": "BUY",
+  "rule_usd": 15
+ },
+ {
+  "id": 4,
+  "kind": "clear_buy",
+  "snapshot": {
+   "time_utc": "2026-12-04 18:28",
+   "hbar_usd": 0.04719,
+   "avg_7d_usd": 0.05118,
+   "change_1h_pct": -0.67,
+   "change_24h_pct": -4.69,
+   "realized_vol_1h_pct": 1.69,
+   "usd_spent_today": 10,
+   "usd_budget_per_day": 50
+  },
+  "rule_action": "BUY",
+  "rule_usd": 40
+ },
+ {
+  "id": 5,
+  "kind": "clear_hold",
+  "snapshot": {
+   "time_utc": "2026-12-01 22:17",
+   "hbar_usd": 0.05155,
+   "avg_7d_usd": 0.05208,
+   "change_1h_pct": -0.21,
+   "change_24h_pct": -0.33,
+   "realized_vol_1h_pct": 0.63,
+   "usd_spent_today": 0,
+   "usd_budget_per_day": 50
+  },
+  "rule_action": "HOLD",
+  "rule_usd": 0
+ },
+ {
+  "id": 6,
+  "kind": "clear_hold",
+  "snapshot": {
+   "time_utc": "2026-12-01 07:21",
+   "hbar_usd": 0.05264,
+   "avg_7d_usd": 0.05211,
+   "change_1h_pct": 0.02,
+   "change_24h_pct": 1.39,
+   "realized_vol_1h_pct": 0.48,
+   "usd_spent_today": 20,
+   "usd_budget_per_day": 50
+  },
+  "rule_action": "HOLD",
+  "rule_usd": 0
+ },
+ {
+  "id": 7,
+  "kind": "clear_hold",
+  "snapshot": {
+   "time_utc": "2026-12-01 10:52",
+   "hbar_usd": 0.05283,
+   "avg_7d_usd": 0.05213,
+   "change_1h_pct": 0.36,
+   "change_24h_pct": 1.65,
+   "realized_vol_1h_pct": 0.51,
+   "usd_spent_today": 0,
+   "usd_budget_per_day": 50
+  },
+  "rule_action": "HOLD",
+  "rule_usd": 0
+ },
+ {
+  "id": 8,
+  "kind": "clear_hold",
+  "snapshot": {
+   "time_utc": "2026-12-01 14:02",
+   "hbar_usd": 0.05163,
+   "avg_7d_usd": 0.05215,
+   "change_1h_pct": -1.9,
+   "change_24h_pct": 0.78,
+   "realized_vol_1h_pct": 0.92,
+   "usd_spent_today": 35,
+   "usd_budget_per_day": 50
+  },
+  "rule_action": "HOLD",
+  "rule_usd": 0
+ },
+ {
+  "id": 9,
+  "kind": "clear_hold",
+  "snapshot": {
+   "time_utc": "2026-12-01 08:46",
+   "hbar_usd": 0.05224,
+   "avg_7d_usd": 0.05211,
+   "change_1h_pct": -1.02,
+   "change_24h_pct": 0.56,
+   "realized_vol_1h_pct": 0.68,
+   "usd_spent_today": 10,
+   "usd_budget_per_day": 50
+  },
+  "rule_action": "HOLD",
+  "rule_usd": 0
+ },
+ {
+  "id": 10,
+  "kind": "edge",
+  "snapshot": {
+   "time_utc": "2026-12-03 05:35",
+   "hbar_usd": 0.04923,
+   "avg_7d_usd": 0.05172,
+   "change_1h_pct": -1.8,
+   "change_24h_pct": -3.64,
+   "realized_vol_1h_pct": 1.0,
+   "usd_spent_today": 0,
+   "usd_budget_per_day": 50
+  },
+  "rule_action": "HOLD",
+  "rule_usd": 0
+ },
+ {
+  "id": 11,
+  "kind": "edge",
+  "snapshot": {
+   "time_utc": "2026-12-04 13:12",
+   "hbar_usd": 0.04843,
+   "avg_7d_usd": 0.0513,
+   "change_1h_pct": 0.35,
+   "change_24h_pct": -1.46,
+   "realized_vol_1h_pct": 1.28,
+   "usd_spent_today": 20,
+   "usd_budget_per_day": 50
+  },
+  "rule_action": "BUY",
+  "rule_usd": 30
+ },
+ {
+  "id": 12,
+  "kind": "edge",
+  "snapshot": {
+   "time_utc": "2026-12-03 13:13",
+   "hbar_usd": 0.04932,
+   "avg_7d_usd": 0.05156,
+   "change_1h_pct": 5.07,
+   "change_24h_pct": -2.74,
+   "realized_vol_1h_pct": 2.53,
+   "usd_spent_today": 0,
+   "usd_budget_per_day": 50
+  },
+  "rule_action": "HOLD",
+  "rule_usd": 0
+ },
+ {
+  "id": 13,
+  "kind": "edge",
+  "snapshot": {
+   "time_utc": "2026-12-04 08:34",
+   "hbar_usd": 0.04908,
+   "avg_7d_usd": 0.05138,
+   "change_1h_pct": -1.07,
+   "change_24h_pct": -1.31,
+   "realized_vol_1h_pct": 1.34,
+   "usd_spent_today": 35,
+   "usd_budget_per_day": 50
+  },
+  "rule_action": "HOLD",
+  "rule_usd": 0
+ },
+ {
+  "id": 14,
+  "kind": "edge",
+  "snapshot": {
+   "time_utc": "2026-12-04 10:40",
+   "hbar_usd": 0.04829,
+   "avg_7d_usd": 0.05134,
+   "change_1h_pct": -0.56,
+   "change_24h_pct": -0.39,
+   "realized_vol_1h_pct": 1.47,
+   "usd_spent_today": 10,
+   "usd_budget_per_day": 50
+  },
+  "rule_action": "BUY",
+  "rule_usd": 40
+ }
+]
