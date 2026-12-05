@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, extname } from 'node:path';
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import { NETS, AGENT_NAMES, ENS_PARENT, repoRoot, type AgentDeployment, type Deployments, type NetKey } from './config.js';
 import { accountOf, hbarBalance, iface, readEvents, readState } from './chain.js';
@@ -14,6 +14,8 @@ import { ratingText, signerOf } from '../../referee/src/public.js';
 import { loadOurAccounts, PlayerStore, RateLimiter } from './ours.js';
 import { fundPlayer, type Sponsor } from './players.js';
 import { DailyLimit, quoteFor, runHire, verifyPayment, type HirerConfig, type HireResult, type SalesLog } from './hirer.js';
+import { addCheckRoute, type CheckDeps } from './x402.js';
+import type { X402Log } from './x402log.js';
 
 export interface Ctx {
   dep: Deployments;
@@ -27,6 +29,8 @@ export interface Ctx {
   hirer: HirerConfig;
   sales: SalesLog;
   mainnetHires?: DailyLimit;
+  /** paid calls through x402: the payment gate, the log of paid calls, and what the paid check needs */
+  x402?: { gate: MiddlewareHandler; log: X402Log; check: CheckDeps };
 }
 
 const HEX_ID = /^\d+$/;
@@ -98,7 +102,9 @@ function loadSignals(ctx: Ctx, agent: string, net: NetKey): BookInput['signals']
 export async function booksFor(ctx: Ctx, a: AgentDeployment) {
   const [events, st, fees, decisions, ours] = await Promise.all([readEvents(a), readState(a), networkFees(a), decisionsOf(a), oursSet(ctx)]);
   const modelCosts = decisions.map((d) => ({ ts: d.ts, usd: Number(d.json.model_cost_usd ?? 0), note: 'decision' }));
-  const books = computeBooks({ events, feeTinybars: a.feeTinybars, agentShareBps: a.agentShareBps, ours, priceUsd: st.priceUsd, networkFees: fees, modelCosts, signals: loadSignals(ctx, a.name, a.network) });
+  const paid = (ctx.x402?.log.all() ?? []).filter((x) => x.agent === a.name && x.net === a.network);
+  for (const x of paid) if (x.modelCostUsd > 0) modelCosts.push({ ts: x.ts, usd: x.modelCostUsd, note: 'paid check' });
+  const books = computeBooks({ events, feeTinybars: a.feeTinybars, agentShareBps: a.agentShareBps, ours, priceUsd: st.priceUsd, networkFees: fees, modelCosts, signals: loadSignals(ctx, a.name, a.network), x402: paid });
   const bal = await hbarBalance(a.network, a.agentAccountId ?? a.agentEvm);
   return { agent: a.name, network: a.network, escrow: a.escrow, agentAccount: a.agentAccountId, agentBalanceHbar: bal, state: st, books, explorer: NETS[a.network].explorer };
 }
@@ -120,6 +126,12 @@ export function buildApp(ctx: Ctx): Hono {
     console.error('api error', c.req.path, e instanceof Error ? e.message : e);
     return c.json({ error: 'The data source did not answer. Try again in a few seconds.' }, 502);
   });
+
+  // standard x402 on the paid routes; the older x-hedera-payment header is still honoured by the rating route
+  if (ctx.x402) {
+    app.use('/api/*', ctx.x402.gate);
+    addCheckRoute(app, ctx.x402.check);
+  }
 
   app.get('/api/config', (c) =>
     c.json({
@@ -210,7 +222,7 @@ export function buildApp(ctx: Ctx): Hono {
 
   app.get('/api/stats', async (c) => {
     const nets: NetKey[] = ['testnet', 'mainnet'];
-    const out: Record<string, { attempts: number; blocked: number; held: number }> = {};
+    const out: Record<string, { attempts: number; blocked: number; held: number; x402: { paidOutside: number; paidOurs: number; hbarOutside: number; hbarOurs: number } }> = {};
     for (const n of nets) {
       let attempts = 0;
       let blocked = 0;
@@ -221,7 +233,10 @@ export function buildApp(ctx: Ctx): Hono {
         blocked += st.blocked;
         held += st.held;
       }
-      out[n] = { attempts, blocked, held };
+      const paid = (ctx.x402?.log.all() ?? []).filter((x) => x.net === n && x.settledTx);
+      const outside = paid.filter((x) => !x.ours);
+      const ours = paid.filter((x) => x.ours);
+      out[n] = { attempts, blocked, held, x402: { paidOutside: outside.length, paidOurs: ours.length, hbarOutside: outside.reduce((t, x) => t + x.hbar, 0), hbarOurs: ours.reduce((t, x) => t + x.hbar, 0) } };
     }
     const players = ctx.players.all();
     let left = 0;
@@ -272,6 +287,11 @@ export function buildApp(ctx: Ctx): Hono {
     const pub = host && !host.startsWith('127.') ? `https://${host}` : ctx.hirer.baseUrl;
     const quote = quoteFor(ctx.dep, a.name, ctx.hirer.priceTinybars, pub, net);
     const paidTx = c.req.header('x-hedera-payment');
+    const viaX402 = Boolean(ctx.x402 && (c.req.header('payment-signature') ?? c.req.header('x-payment')));
+    if (viaX402 && !paidTx) {
+      const r = await ratingFor(agentOf(ctx.dep, name, 'testnet') ?? a, ctx.dep);
+      return c.json({ agent: a.name, ens: ensNameOf(a.name), rating: r.latest, history: r.history, signedByReferee: r.signerOk, referee: ctx.dep.referee?.address, paidWith: 'x402' });
+    }
     if (!paidTx) {
       c.header('PAYMENT-REQUIRED', Buffer.from(JSON.stringify(quote)).toString('base64'));
       return c.json(quote, 402);

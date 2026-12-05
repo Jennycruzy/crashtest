@@ -45,4 +45,15 @@ describe('books', () => {
     expect(b.signalOutsideHbar).toBeCloseTo(0.05, 8);
     expect(b.signalOursHbar).toBeCloseTo(0.05, 8);
   });
+  it('x402 income counts only payers that are not ours and only once settled; the model cost of a check is an expense', () => {
+    const x = (over: Record<string, unknown>) => ({ key: 'k', ts: '10.0', net: 'testnet' as const, agent: 'holdfast', endpoint: 'check' as const, payer: '0.0.9', hbar: 0.2, ours: false, modelCostUsd: 0.0001, settledTx: '0.0.1-1-1', hcs: null, ...over });
+    const b = computeBooks({ ...base, modelCosts: [], networkFees: [], x402: [x({}), x({ key: 'k2', ours: true }), x({ key: 'k3', endpoint: 'rating', hbar: 0.05, modelCostUsd: 0 }), x({ key: 'k4', settledTx: null })] });
+    expect(b.x402).toMatchObject({ outsideCalls: 2, oursCalls: 1, checks: 3 });
+    expect(b.x402.outsideHbar).toBeCloseTo(0.25, 8);
+    expect(b.x402.oursHbar).toBeCloseTo(0.2, 8);
+    expect(b.x402.checkModelCostUsd).toBeCloseTo(0.0003, 8);
+    expect(b.lines.filter((l) => l.kind === 'x402_sale')).toHaveLength(3);
+    expect(b.lines.find((l) => l.kind === 'x402_sale' && l.counterparty === 'ours')).toBeTruthy();
+    expect(b.marginHbar).toBeCloseTo(0.06 + 0.25, 8);
+  });
 });

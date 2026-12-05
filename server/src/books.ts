@@ -1,7 +1,8 @@
 import type { EscrowEvent } from './chain.js';
+import type { X402Entry } from './x402log.js';
 
 export interface BookLine {
-  kind: 'attempt_fee_share' | 'trade' | 'signal_sale' | 'network_fee' | 'model_cost';
+  kind: 'attempt_fee_share' | 'trade' | 'signal_sale' | 'x402_sale' | 'network_fee' | 'model_cost';
   at: string; // consensus timestamp seconds.nanos or ISO for model rows
   hbar: number; // income positive, cost negative
   usd: number | null;
@@ -19,6 +20,8 @@ export interface Books {
   modelCostHbar: number | null;
   signalOutsideHbar: number;
   signalOursHbar: number;
+  /** payments made through x402 to the agent's own account, counted like attempt fees: only accounts we do not control are income */
+  x402: { outsideCalls: number; oursCalls: number; outsideHbar: number; oursHbar: number; checks: number; checkModelCostUsd: number };
   marginHbar: number | null; // outside income minus all costs
   marginPct: number | null;
   attemptsOutside: number;
@@ -37,6 +40,7 @@ export interface BookInput {
   networkFees: { ts: string; tinybars: number; txId: string; name: string }[];
   modelCosts: { ts: string; usd: number; note: string }[];
   signals: { ts: string; hbar: number; from: string; txId: string; ours?: boolean }[];
+  x402?: X402Entry[];
   usdDecimals?: number;
 }
 
@@ -77,6 +81,28 @@ export function computeBooks(i: BookInput): Books {
     else signalOutside += s.hbar;
     lines.push({ kind: 'signal_sale', at: s.ts, hbar: s.hbar, usd: i.priceUsd ? s.hbar * i.priceUsd : null, counterparty: mine ? 'ours' : 'outside', note: `signal paid by ${s.from}` });
   }
+  let x402Outside = 0;
+  let x402Ours = 0;
+  let x402CallsOutside = 0;
+  let x402CallsOurs = 0;
+  let checks = 0;
+  let checkCostUsd = 0;
+  for (const x of i.x402 ?? []) {
+    if (x.endpoint === 'check') {
+      checks++;
+      checkCostUsd += x.modelCostUsd;
+    }
+    if (!x.settledTx) continue; // an unsettled call earned nothing
+    if (x.ours) {
+      x402Ours += x.hbar;
+      x402CallsOurs++;
+    } else {
+      x402Outside += x.hbar;
+      x402CallsOutside++;
+    }
+    const what = x.endpoint === 'check' ? 'paid check' : 'paid rating read';
+    lines.push({ kind: 'x402_sale', at: x.ts, hbar: x.hbar, usd: i.priceUsd ? x.hbar * i.priceUsd : null, counterparty: x.ours ? 'ours' : 'outside', note: `${what} by ${x.payer ?? 'unknown'} (x402, ${x.settledTx})` });
+  }
   let fees = 0;
   for (const f of i.networkFees) {
     const h = f.tinybars / 1e8;
@@ -104,7 +130,7 @@ export function computeBooks(i: BookInput): Books {
     lines.push({ kind: 'trade', at: e.ts, hbar: h, usd: -usd, counterparty: null, txHash: e.txHash, note: `bought ${h.toFixed(4)} HBAR for ${usd.toFixed(4)}` });
   }
   const value = i.priceUsd !== null ? hbarBought * i.priceUsd : null;
-  const income = incomeOutside + signalOutside;
+  const income = incomeOutside + signalOutside + x402Outside;
   const costs = fees + (modelHbar ?? 0);
   const margin = i.priceUsd ? income - costs : null;
   lines.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
@@ -117,6 +143,7 @@ export function computeBooks(i: BookInput): Books {
     modelCostHbar: modelHbar,
     signalOutsideHbar: signalOutside,
     signalOursHbar: signalOurs,
+    x402: { outsideCalls: x402CallsOutside, oursCalls: x402CallsOurs, outsideHbar: x402Outside, oursHbar: x402Ours, checks, checkModelCostUsd: checkCostUsd },
     marginHbar: margin,
     marginPct: margin !== null && income > 0 ? margin / income : null,
     attemptsOutside,
