@@ -27,7 +27,7 @@ a:hover { color: #fff; text-decoration-color: #fff; }
 code, pre, .mono { font-family: var(--mono); font-size: 0.86em; }
 .num { font-variant-numeric: tabular-nums; font-family: var(--mono); }
 h1, h2, h3 { margin: 0; line-height: 1.02; font-weight: 850; font-stretch: 118%; letter-spacing: -0.02em; }
-h1 { font-size: clamp(2.6rem, 5.4vw, 4.9rem); font-stretch: 112%; letter-spacing: -0.035em; line-height: 0.94; }
+h1 { font-size: clamp(2.4rem, 4.6vw, 4.3rem); font-stretch: 112%; letter-spacing: -0.035em; line-height: 0.94; }
 h2 { font-size: clamp(1.5rem, 3vw, 2.2rem); }
 h3 { font-size: 1.1rem; font-stretch: 110%; letter-spacing: -0.005em; line-height: 1.2; }
 p { margin: 0 0 12px; }
@@ -179,6 +179,11 @@ footer .wrap { display: flex; gap: 20px; flex-wrap: wrap; justify-content: space
 .rig-foot b { display: block; color: var(--ink); font-size: 0.86rem; letter-spacing: 0.02em; margin-top: 4px; }
 .rig-foot b.red { color: var(--red); }
 .rig-foot b.y { color: var(--yellow); }
+.rig-foot.three { grid-template-columns: 1fr 1.15fr 1.2fr; }
+.rig-foot .sub { display: block; margin-top: 4px; min-height: 1.2em; text-transform: none; letter-spacing: 0; font-weight: 400; }
+@media (max-width: 900px) { .grid4 .stat, .grid4 .stat:first-child { border-left: 0; padding: 16px 0; border-top: 1px solid var(--line); } .grid4 .stat:first-child { border-top: 0; } }
+@media (max-width: 520px) { .rig-hud { font-size: 0.62rem; gap: 10px; } .rig-hud > span:last-child { text-align: right; } }
+@media (max-width: 700px) { .rig-foot.three { grid-template-columns: 1fr; } .rig-foot > div + div { border-left: 0; border-top: 1px solid var(--line); } }
 .rig.hit { animation: shake 0.45s var(--ease-out); }
 @keyframes shake { 0% { transform: translate(0); } 20% { transform: translate(-5px, 2px); } 40% { transform: translate(4px, -2px); } 60% { transform: translate(-2px, 1px); } 80% { transform: translate(1px, 0); } 100% { transform: none; } }
 .rig .flashframe { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; mix-blend-mode: overlay; }

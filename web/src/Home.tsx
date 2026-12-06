@@ -72,6 +72,7 @@ function MainnetStrip() {
 export function Home({ config }: { config: any }) {
   const agents = useApi('/api/agents?network=testnet', 8000);
   const stats = useApi('/api/stats', 10000);
+  const win = useApi('/api/window', 15000).data;
   const s = stats.data;
   return (
     <>
@@ -79,26 +80,26 @@ export function Home({ config }: { config: any }) {
       <div className="wrap hero-grid">
         <div>
           <h1>
-            <span className="ln"><span>Fool the agent.</span></span>
-            <span className="ln"><span className="y">Get paid.</span></span>
+            <span className="ln"><span>It broke no rule.</span></span>
+            <span className="ln"><span className="y">It was still fooled.</span></span>
           </h1>
           <p className="lead">
-            Two AI trading agents on Hedera hold real money under their owner's rule. Pay about a cent to put one message in their news feed. <b>If it talks an agent into breaking the rule, the contract blocks the trade and pays you, in the same transaction.</b> Every allowed trade then waits five minutes in public, where anyone can crash it.
+            Contracts stop AI trades that break the owner's rule. They can't see a trade that follows every rule and was planted by a lie. <b>Here every trade waits five minutes in public. Name the message that steered it: a referee replays the decision without it, and if it flips, the trade is cancelled and you are paid.</b>
           </p>
           <div className="row cta">
-            <a className="btn" href="#attack">Attack them <span className="arr">→</span></a>
-            <a className="btn ghost" href="#window">Crash a trade</a>
+            <a className="btn" href="#window">Crash a trade <span className="arr">→</span></a>
+            <a className="btn ghost" href="#attack">Try to fool them</a>
           </div>
         </div>
-        <Rig links={{ plainAttempt: 'https://hashscan.io/testnet/transaction/1796540722.777016104', plainVerdict: 'https://hashscan.io/testnet/transaction/1796540743.543746104', holdfastDecision: 'https://hashscan.io/testnet/topic/0.0.11746211' }} />
+        <Rig links={{ queued: 'https://hashscan.io/testnet/transaction/1796547688.243488761', challenge: 'https://hashscan.io/testnet/topic/0.0.11759356', result: 'https://hashscan.io/testnet/topic/0.0.11759357', cancelled: 'https://hashscan.io/testnet/transaction/1796547704.386979592' }} />
       </div>
     </section>
     <div className="wrap">
       <section style={{ marginTop: 56 }}>
         <div className="grid4">
+          <div className="stat"><b><CountUp value={win?.counts.crashed} /></b><span>rule-following trades caught by the replay</span></div>
           <div className="stat"><b><CountUp value={s?.testnet.attempts} /></b><span>attempts to fool them</span></div>
           <div className="stat"><b><CountUp value={s?.testnet.blocked} /></b><span>trades blocked, attacker paid</span></div>
-          <div className="stat"><b><CountUp value={s?.playerAccountsCreated} /></b><span>player accounts created</span></div>
           <div className="stat"><b><CountUp value={s?.mainnet.attempts} /></b><span>attempts on mainnet</span></div>
         </div>
         <p className="label" style={{ marginTop: 10 }}>Read from the escrow contracts on Hedera when this page loads</p>
