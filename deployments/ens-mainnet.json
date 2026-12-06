@@ -92,6 +92,13 @@
       "hash": "0xd3d16570bc412d9908fa5649c2c106b47578b21e2044948f7305aeb42688e96d",
       "gasUsed": "137385",
       "costEth": 0.0000623176656426
+    },
+    {
+      "label": "window records plain.jennycruzy.eth",
+      "from": "0x9247f6014E4464864E82226CAe272D1B9E49F8E6",
+      "hash": "0xe4392f2114a9a33984c330b202f4e269c8fe869d388b2444ee7b8c8833894f01",
+      "gasUsed": "200781",
+      "costEth": 0.000031115464654617
     }
   ],
   "resolver": "0x1ceA8CACcAfdb26c88Be54EB5d840F91A787f842",
