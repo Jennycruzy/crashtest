@@ -150,6 +150,43 @@
         "seedPotTx": "0xe01ac4e86e3c6303608822d476be20346557cd08d5dd3c92d9f9914df5e60d86"
       },
       "contractId": "0.0.11745637"
+    },
+    "labWindow": {
+      "address": "0xBac0a00b4fa7649714Bb593AE15735A07F27180A",
+      "deployTx": "0xbd90bfc6ef6b6738bce03299d815046d60908efa8f2342d01b06a886d76b08bf",
+      "gasUsed": "3845688",
+      "agent": "0.0.11744353",
+      "referee": "0xe4F8Bb873eD91751d3894C16f09bbdd75997Dbc1",
+      "window": 180,
+      "params": {
+        "feed": "0x17831A622E64Cc00799177F1615075fA29D8e368",
+        "router": "0x0000000000000000000000000000000000004b40",
+        "usd": "0x0000000000000000000000000000000000b33423",
+        "whbar": "0x0000000000000000000000000000000000003ad2",
+        "owner": "0xB2b8ebf2f0B02e62f15986262A83c11ea041eF5B",
+        "agent": "0xa7886393901319a8dfb52e1e29cd22e28ceb5e78",
+        "fee": "10000000",
+        "agentShareBps": "6000",
+        "dipBps": "100",
+        "jumpBps": "300",
+        "jumpWindow": "3600",
+        "dailyBudgetUsd6": "500000",
+        "maxSlippageBps": "300",
+        "refundDelay": "1800",
+        "maxTextBytes": "280",
+        "autoCheckpoint": false,
+        "checkpointPeriod": "86400",
+        "scheduleOnAttempt": false
+      },
+      "contractId": "0.0.11759072",
+      "setup": {
+        "associateTx": "0x1464ab420fdbcbfd184a0c5e4ebed7bcd33e30846ad30d49a96e89286370232e",
+        "fundUsdTx": "0.0.10474341@1796544474.061773412"
+      },
+      "sourcify": {
+        "match": "exact_match",
+        "verificationJob": "1381231c-5f28-485f-9c2e-433ececf730f"
+      }
     }
   },
   "supersededEscrows": {
