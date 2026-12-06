@@ -184,6 +184,11 @@ if (cmd === 'plan') {
   if (!out.associateTx) out.associateTx = (await send('window escrow: associate', { to: e.address, data: c.interface.encodeFunctionData('associate'), gasLimit: 2_500_000 })).hash;
   if (Number(a1) > 0 && !out.seedPotTx) out.seedPotTx = (await send('window escrow: seed pot', { to: e.address, data: c.interface.encodeFunctionData('seedPot'), value: ethers.parseEther(a1!) }, Number(a1))).hash;
   save();
+} else if (cmd === 'swap') {
+  // buy USDC with HBAR on SaucerSwap from the holdfast account: swap <hbar> <minUsdc>
+  const router = new ethers.Interface(['function swapExactETHForTokens(uint256 amountOutMin,address[] path,address to,uint256 deadline) payable']);
+  const data = router.encodeFunctionData('swapExactETHForTokens', [ethers.parseUnits(process.argv[4]!, 6), [idToEvm(dep.contracts.whbar), idToEvm(dep.contracts.usdc)], wallet.address, Math.floor(Date.now() / 1000) + 600]);
+  await send('buy USDC with HBAR on SaucerSwap', { to: idToEvm(dep.contracts.saucerSwapV1Router), data, value: ethers.parseEther(a1!) }, Number(a1));
 } else if (cmd === 'fund-usdc') {
   const e = dep.escrows.holdfastWindow;
   const usdc = new ethers.Interface(['function transfer(address,uint256) returns (bool)']);
