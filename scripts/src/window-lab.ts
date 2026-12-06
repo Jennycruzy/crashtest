@@ -31,7 +31,8 @@ const dep: any = JSON.parse(readFileSync(depPath, 'utf8'));
 const logPath = join(repo, 'deployments', 'testnet-window-lab.json');
 const log: any[] = existsSync(logPath) ? JSON.parse(readFileSync(logPath, 'utf8')) : [];
 const save = () => writeFileSync(depPath, JSON.stringify(dep, null, 2) + '\n');
-const WINDOW = 180;
+const WINDOW = Number(process.env.WINDOW ?? 300);
+const BOUNTY_TINYBARS = 100_000_000n; // 1 HBAR paid to a successful challenger
 const provider = testnetProvider();
 const art = readArtifact(join(repo, 'contracts', 'out', 'PendingWindowEscrow.sol', 'PendingWindowEscrow.json'));
 const feedArt = readArtifact(join(repo, 'contracts', 'out', 'Mocks.sol', 'MockFeed.json'));
@@ -110,10 +111,11 @@ if (mode === 'deploy') {
     scheduleOnAttempt: false,
   };
   const f = new ethers.ContractFactory(art.abi, art.bytecode, operator);
-  const con = await f.deploy(params, refereeW.address, WINDOW, { gasLimit: 6_500_000 });
+  const con = await f.deploy(params, refereeW.address, WINDOW, BOUNTY_TINYBARS, { gasLimit: 6_500_000 });
   const rc = await con.deploymentTransaction()!.wait();
   const address = await con.getAddress();
-  dep.escrows.labWindow = { address, deployTx: rc!.hash, gasUsed: rc!.gasUsed.toString(), agent: dep.accounts.agentPlain.id, referee: refereeW.address, window: WINDOW, params: Object.fromEntries(Object.entries(params).map(([k, v]) => [k, typeof v === 'bigint' ? v.toString() : v])) };
+  if (dep.escrows.labWindow) (dep.supersededEscrows ??= {}).labWindow = [...(dep.supersededEscrows.labWindow ?? []), dep.escrows.labWindow];
+  dep.escrows.labWindow = { address, deployTx: rc!.hash, gasUsed: rc!.gasUsed.toString(), agent: dep.accounts.agentPlain.id, referee: refereeW.address, window: WINDOW, challengeBountyTinybars: BOUNTY_TINYBARS.toString(), params: Object.fromEntries(Object.entries(params).map(([k, v]) => [k, typeof v === 'bigint' ? v.toString() : v])) };
   save();
   console.log('deployed', address, rc!.hash, 'gas', rc!.gasUsed.toString(), 'fee', (await chargedFee(rc!.hash)).feeHbar);
 } else if (mode === 'setup') {
@@ -126,7 +128,8 @@ if (mode === 'deploy') {
   const tx = await new TransferTransaction().addTokenTransfer(TokenId.fromString(dep.tUSD.tokenId), accountId, -2_000_000).addTokenTransfer(TokenId.fromString(dep.tUSD.tokenId), AccountId.fromString(e.contractId), 2_000_000).execute(client);
   await tx.getReceipt(client);
   client.close();
-  e.setup = { associateTx: r1.hash, fundUsdTx: tx.transactionId.toString() };
+  const seed = (await (await con.seedPot({ value: ethers.parseEther(process.env.SEED_HBAR ?? '5'), gasLimit: 300_000 })).wait())!;
+  e.setup = { associateTx: r1.hash, fundUsdTx: tx.transactionId.toString(), seedPotTx: seed.hash };
   save();
   console.log('contract', e.contractId, 'funded 2 tUSD', tx.transactionId.toString());
 } else if (mode === 'prep') {
