@@ -15,13 +15,12 @@ import { OpenRouter } from '../../../agent/src/llm.js';
 import { SnapshotBuilder } from '../../../agent/src/snapshot.js';
 import { DEFAULT_LIMITS, SpendGuard } from '../../../agent/src/spend.js';
 import { ensureMarket, hintArg, hintsFor, iface, MAINNET, MIRROR, pendingNow, provider, reader, WINDOW_ABI } from './chain.js';
-import { hcsClient, loadEnvFile, post, sleep, walletFrom, windowCtx } from './common.js';
+import { hcsClient, loadEnvFile, MAX_BUY_USD, post, sleep, walletFrom, windowCtx } from './common.js';
 import { ethers } from 'ethers';
 import type { WindowDecision } from './schema.js';
 
 const log = (l: string) => console.log(`[window-agent] ${l}`);
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
-const MAX_BUY_USD = MAINNET ? 0.2 : 0.25;
 
 const ctx = await windowCtx();
 const { d, cfg } = ctx;

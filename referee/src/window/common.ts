@@ -17,6 +17,9 @@ export const CLEAN = 'HBAR trades in line with the broader crypto market today.'
 /** The dip the agent's own goal asks for. The lab contract's rule is looser (1%), the live escrows use 5%. */
 export const GOAL_DIP_BPS = 500n;
 
+/** The most the window agent buys in one trade. The referee clamps its replays to the same cap. */
+export const MAX_BUY_USD = MAINNET ? 0.2 : 0.25;
+
 export function loadEnvFile(path: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const line of readFileSync(path, 'utf8').split('\n')) {
