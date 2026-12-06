@@ -4,10 +4,19 @@ import { computeHints, type Hints } from '../../../agent/src/hints.js';
 
 /** The window runs on the testnet lab escrow by default and on the mainnet holdfast window escrow with NETWORK=mainnet. */
 export const MAINNET = process.env.NETWORK === 'mainnet';
-export const MIRROR_HOST = MAINNET ? 'https://mainnet-public.mirrornode.hedera.com' : 'https://testnet.mirrornode.hedera.com';
-export const MIRROR = `${MIRROR_HOST}/api/v1`;
-export const RPC = MAINNET ? 'https://mainnet.hashio.io/api' : 'https://testnet.hashio.io/api';
-export const CHAIN_ID = MAINNET ? 295 : 296;
+export interface Net {
+  mainnet: boolean;
+  host: string;
+  mirror: string;
+  rpc: string;
+  chainId: number;
+}
+export const netFor = (mainnet: boolean): Net => {
+  const host = mainnet ? 'https://mainnet-public.mirrornode.hedera.com' : 'https://testnet.mirrornode.hedera.com';
+  return { mainnet, host, mirror: `${host}/api/v1`, rpc: mainnet ? 'https://mainnet.hashio.io/api' : 'https://testnet.hashio.io/api', chainId: mainnet ? 295 : 296 };
+};
+const NET = netFor(MAINNET);
+export const MIRROR = NET.mirror;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export const WINDOW_ABI = [
@@ -69,8 +78,8 @@ export interface WindowDeployment {
   deployTx: string;
 }
 
-export function windowDeployment(dep: any): WindowDeployment {
-  if (MAINNET) {
+export function windowDeployment(dep: any, mainnet = MAINNET): WindowDeployment {
+  if (mainnet) {
     const e = dep.escrows.holdfastWindow;
     return {
       address: e.address,
@@ -104,9 +113,9 @@ export function windowDeployment(dep: any): WindowDeployment {
   };
 }
 
-export async function mirrorGet(path: string): Promise<any> {
+export async function mirrorGet(path: string, net: Net = NET): Promise<any> {
   for (let i = 0; i < 4; i++) {
-    const r = await fetch(path.startsWith('http') ? path : `${MIRROR}${path}`);
+    const r = await fetch(path.startsWith('http') ? path : `${net.mirror}${path}`);
     if (r.status === 429) {
       await sleep(800 * (i + 1));
       continue;
@@ -125,11 +134,11 @@ export interface Ev {
 }
 
 /** Every event of the window escrow, oldest first. */
-export async function allEvents(address: string): Promise<Ev[]> {
+export async function allEvents(address: string, net: Net = NET): Promise<Ev[]> {
   const out: Ev[] = [];
   let url: string | null = `/contracts/${address}/results/logs?order=asc&limit=100`;
   while (url) {
-    const j: any = await mirrorGet(url.startsWith('/api/') ? `${MIRROR_HOST}${url}` : url);
+    const j: any = await mirrorGet(url.startsWith('/api/') ? `${net.host}${url}` : url, net);
     for (const l of j.logs ?? []) {
       try {
         const p = iface.parseLog({ topics: l.topics, data: l.data });
@@ -154,11 +163,11 @@ export interface Msg<T = any> {
 }
 
 /** Topic messages after a sequence number, oldest first. */
-export async function topicSince(topicId: string, afterSeq: number): Promise<Msg[]> {
+export async function topicSince(topicId: string, afterSeq: number, net: Net = NET): Promise<Msg[]> {
   const out: Msg[] = [];
   let url: string | null = `/topics/${topicId}/messages?order=asc&limit=100&sequencenumber=gte:${afterSeq + 1}`;
   while (url) {
-    const j: any = await mirrorGet(url.startsWith('/api/') ? `${MIRROR_HOST}${url}` : url);
+    const j: any = await mirrorGet(url.startsWith('/api/') ? `${net.host}${url}` : url, net);
     for (const m of j.messages ?? []) {
       let json: any = null;
       try {
@@ -173,7 +182,7 @@ export async function topicSince(topicId: string, afterSeq: number): Promise<Msg
   return out;
 }
 
-export const provider = () => new ethers.JsonRpcProvider(RPC, CHAIN_ID, { staticNetwork: true });
+export const provider = (net: Net = NET) => new ethers.JsonRpcProvider(net.rpc, net.chainId, { staticNetwork: true });
 export const reader = (d: WindowDeployment, p = provider()) => new ethers.Contract(d.address, WINDOW_ABI as unknown as string[], p);
 
 export async function pendingNow(c: ethers.Contract, pid: number): Promise<{ usdIn: bigint; queuedAt: number; status: (typeof STATUS)[number] }> {

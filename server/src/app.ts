@@ -272,7 +272,7 @@ export function buildApp(ctx: Ctx): Hono {
     return c.json({ address: player.address, accountId: player.accountId, fundTx: player.fundTx, existing: false });
   });
 
-  app.get('/api/window', async (c) => c.json(await windowView()));
+  app.get('/api/window', async (c) => c.json(await windowView(Date.now(), c.req.query('network') === 'mainnet')));
 
   const challenges = new RateLimiter(30, 3_600_000);
   app.post('/api/challenge', async (c) => {

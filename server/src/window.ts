@@ -1,5 +1,5 @@
 import { ethers } from 'ethers';
-import { allEvents, MIRROR, provider, reader, topicSince, windowDeployment, type Ev, type WindowDeployment } from '../../referee/src/window/chain.js';
+import { allEvents, MIRROR, netFor, provider, reader, topicSince, windowDeployment, type Ev, type WindowDeployment } from '../../referee/src/window/chain.js';
 import { Challenge, challengeText, WindowDecision, WindowResult } from '../../referee/src/window/schema.js';
 import { deployments, evmOf, hcsClient, post } from '../../referee/src/window/common.js';
 import type { Sponsor } from './players.js';
@@ -42,17 +42,21 @@ export interface WindowView {
   pending: PendingRow[];
 }
 
-let cache: { at: number; view: WindowView } | null = null;
+const cache: Record<string, { at: number; view: WindowView }> = {};
 
-export async function windowView(now = Date.now()): Promise<WindowView> {
-  if (cache && now - cache.at < 3000) return cache.view;
-  const d = windowDeployment(deployments());
-  const rd = reader(d, provider()) as any;
+/** The lab window on testnet (the default) or the live window on Hedera mainnet. */
+export async function windowView(now = Date.now(), mainnet = false): Promise<WindowView> {
+  const key = mainnet ? 'mainnet' : 'testnet';
+  const hit = cache[key];
+  if (hit && now - hit.at < 3000) return hit.view;
+  const net = netFor(mainnet);
+  const d = windowDeployment(deployments(mainnet), mainnet);
+  const rd = reader(d, provider(net)) as any;
   const [events, decMsgs, chMsgs, resMsgs, fee, pot] = await Promise.all([
-    allEvents(d.address),
-    topicSince(d.topics.decisions, 0),
-    topicSince(d.topics.challenges, 0),
-    topicSince(d.topics.results, 0),
+    allEvents(d.address, net),
+    topicSince(d.topics.decisions, 0, net),
+    topicSince(d.topics.challenges, 0, net),
+    topicSince(d.topics.results, 0, net),
     rd.fee(),
     rd.pot(),
   ]);
@@ -122,11 +126,13 @@ export async function windowView(now = Date.now()): Promise<WindowView> {
     feeTinybars: String(fee),
     potTinybars: String(pot),
     topics: d.topics,
-    note: 'Lab escrow with a 1% dip rule so you can try it today; the live escrows use 5%.',
+    note: mainnet
+      ? 'Live on Hedera mainnet with real money: the holdfast agent buys only at or below its 7-day average and every trade waits five minutes in public.'
+      : 'Lab escrow with a 1% dip rule so you can try it today; the live escrows use 5%.',
     counts: { crashed: rows.filter((r) => r.state === 'cancelled').length, survived: rows.filter((r) => r.state === 'executed' || r.state === 'blocked').length, pending: rows.filter((r) => r.state === 'waiting' || r.state === 'challenged' || r.state === 'settling').length },
     pending: rows,
   };
-  cache = { at: now, view };
+  cache[key] = { at: now, view };
   return view;
 }
 
@@ -139,11 +145,11 @@ export interface ChallengeInput {
 
 /** Checks a no-wallet challenge and submits it to the public challenge topic, paid by the sponsor account. */
 export async function submitChallenge(sponsor: Sponsor, inp: ChallengeInput): Promise<{ seq: number; topicId: string }> {
-  const d = windowDeployment(deployments());
+  const d = windowDeployment(deployments(false), false);
   const c = Challenge.parse({ v: 1, type: 'challenge', escrow: d.address, pid: inp.pid, attemptId: inp.attemptId, challenger: inp.challenger, sig: inp.sig });
   const signer = ethers.verifyMessage(challengeText(c), inp.sig).toLowerCase();
   if (signer !== (await evmOf(c.challenger)).toLowerCase()) throw new Error('The signature is not from that account.');
-  const view = await windowView();
+  const view = await windowView(Date.now(), false);
   const row = view.pending.find((r) => r.pid === c.pid && r.attemptId === c.attemptId);
   if (!row) throw new Error('There is no such pending trade.');
   if (row.state !== 'waiting' && row.state !== 'challenged') throw new Error('That trade is already settled.');

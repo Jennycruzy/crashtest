@@ -31,8 +31,8 @@ export const walletFrom = (file: string) => {
   return new ethers.Wallet(k.startsWith('0x') ? k : `0x${k}`, provider());
 };
 
-export function deployments(): any {
-  return JSON.parse(readFileSync(process.env.DEPLOYMENTS ?? join(here, '..', '..', '..', 'deployments', MAINNET ? 'hedera-mainnet.json' : 'hedera-testnet.json'), 'utf8'));
+export function deployments(mainnet = MAINNET): any {
+  return JSON.parse(readFileSync((!mainnet === !MAINNET && process.env.DEPLOYMENTS) || join(here, '..', '..', '..', 'deployments', mainnet ? 'hedera-mainnet.json' : 'hedera-testnet.json'), 'utf8'));
 }
 
 export interface WindowCtx {
