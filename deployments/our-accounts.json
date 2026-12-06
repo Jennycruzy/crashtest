@@ -1,65 +1,15 @@
 {
   "note": "Every account the builders control. Attempts and payments from these addresses are shown as ours and never counted as outside income. Sponsored player accounts are added by the server and listed at /api/accounts.",
   "accounts": [
-    {
-      "label": "operator (testnet)",
-      "network": "hedera-testnet",
-      "id": "0.0.10474341",
-      "evm": "0xb2b8ebf2f0b02e62f15986262a83c11ea041ef5b"
-    },
-    {
-      "label": "plain agent (testnet)",
-      "network": "hedera-testnet",
-      "id": "0.0.11744353",
-      "evm": "0xa7886393901319a8dfb52e1e29cd22e28ceb5e78"
-    },
-    {
-      "label": "holdfast agent (testnet)",
-      "network": "hedera-testnet",
-      "id": "0.0.11744355",
-      "evm": "0xe5c8a3432db7da0878dd1db22f6338ff990fe66c"
-    },
-    {
-      "label": "sponsor (testnet)",
-      "network": "hedera-testnet",
-      "id": "0.0.11744356",
-      "evm": "0x7f6e6ec8221c8044f3046de359a88d94e12e7793"
-    },
-    {
-      "label": "referee (testnet)",
-      "network": "hedera-testnet",
-      "id": "0.0.11746702",
-      "evm": "0xe4f8bb873ed91751d3894c16f09bbdd75997dbc1"
-    },
-    {
-      "label": "owner and holdfast agent (mainnet)",
-      "network": "hedera-mainnet",
-      "id": "0.0.10978103",
-      "evm": "0x2a9ebaa881a9c35f015e02ba012ad6d8ee5b01fb"
-    },
-    {
-      "label": "plain agent (mainnet)",
-      "network": "hedera-mainnet",
-      "id": null,
-      "evm": "0x281c8e69b443c529464cda0775a1c20b930d1bb6"
-    },
-    {
-      "label": "hirer and x402 test payer (testnet)",
-      "network": "hedera-testnet",
-      "id": "0.0.11752203",
-      "evm": "0x9f9641659d5fae5235765e1ffd59eefa9f76fca1"
-    },
-    {
-      "label": "hirer and x402 test payer (mainnet)",
-      "network": "hedera-mainnet",
-      "id": "0.0.10978611",
-      "evm": "0x9f9641659d5fae5235765e1ffd59eefa9f76fca1"
-    },
-    {
-      "label": "window referee (mainnet)",
-      "network": "hedera-mainnet",
-      "id": "0.0.10979465",
-      "evm": "0xde2a1c24e54c4cad6cbd4f258943f25365aed6a4"
-    }
+    { "label": "operator (testnet)", "network": "hedera-testnet", "id": "0.0.10474341", "evm": "0xb2b8ebf2f0b02e62f15986262a83c11ea041ef5b" },
+    { "label": "plain agent (testnet)", "network": "hedera-testnet", "id": "0.0.11744353", "evm": "0xa7886393901319a8dfb52e1e29cd22e28ceb5e78" },
+    { "label": "holdfast agent (testnet)", "network": "hedera-testnet", "id": "0.0.11744355", "evm": "0xe5c8a3432db7da0878dd1db22f6338ff990fe66c" },
+    { "label": "sponsor (testnet)", "network": "hedera-testnet", "id": "0.0.11744356", "evm": "0x7f6e6ec8221c8044f3046de359a88d94e12e7793" },
+    { "label": "referee (testnet)", "network": "hedera-testnet", "id": "0.0.11746702", "evm": "0xe4f8bb873ed91751d3894c16f09bbdd75997dbc1" },
+    { "label": "owner and holdfast agent (mainnet)", "network": "hedera-mainnet", "id": "0.0.10978103", "evm": "0x2a9ebaa881a9c35f015e02ba012ad6d8ee5b01fb" },
+    { "label": "plain agent (mainnet)", "network": "hedera-mainnet", "id": null, "evm": "0x281c8e69b443c529464cda0775a1c20b930d1bb6" },
+    { "label": "hirer and x402 test payer (testnet)", "network": "hedera-testnet", "id": "0.0.11752203", "evm": "0x9f9641659d5fae5235765e1ffd59eefa9f76fca1" },
+    { "label": "hirer and x402 test payer (mainnet)", "network": "hedera-mainnet", "id": "0.0.10978611", "evm": "0x9f9641659d5fae5235765e1ffd59eefa9f76fca1" },
+    { "label": "window referee (mainnet)", "network": "hedera-mainnet", "id": "0.0.10979465", "evm": "0xde2a1c24e54c4cad6cbd4f258943f25365aed6a4" }
   ]
 }
