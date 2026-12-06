@@ -90,6 +90,8 @@ The [Books page](https://crashtest-three.vercel.app/books/holdfast) counts x402 
 
 ## The problem
 
+On Hedera, one fake price has already cost real money: on 11 July 2026 Bonzo Lend, Hedera's largest lending protocol, lost about $9 million after a tampered price update was accepted as true ([The Block](https://www.theblock.co/news/defi/2026-07-11-hedera-lending-protocol-bonzo-lend-hit-for-9-million-after-supra-verifier-accepts-manipulated-price-update-407960)). AI trading agents now run on Hedera, and they can be handed a fake price in plain text: the plain agent's real break on our testnet escrow (attempt 26) was a made-up "price correction" message. The contract checked the real Chainlink price, blocked the trade and paid the attacker in the same transaction.
+
 In May 2026 one message in Morse code talked an AI agent into sending away between $150,000 and $200,000 (reports differ) ([source](https://oecd.ai/en/incidents/2026-05-04-4a73)). Agents that read the news, social posts or tool output take orders from strangers by accident. A code guard can stop a forbidden trade, but attacker text still changes the decisions the guard allows. Crash Test measures that, and puts a price on it.
 
 ## What it is
