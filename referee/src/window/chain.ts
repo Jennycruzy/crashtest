@@ -2,8 +2,12 @@ import { ethers } from 'ethers';
 import { chainlinkSource } from '../../../agent/src/feed.js';
 import { computeHints, type Hints } from '../../../agent/src/hints.js';
 
-export const MIRROR = 'https://testnet.mirrornode.hedera.com/api/v1';
-export const RPC = 'https://testnet.hashio.io/api';
+/** The window runs on the testnet lab escrow by default and on the mainnet holdfast window escrow with NETWORK=mainnet. */
+export const MAINNET = process.env.NETWORK === 'mainnet';
+export const MIRROR_HOST = MAINNET ? 'https://mainnet-public.mirrornode.hedera.com' : 'https://testnet.mirrornode.hedera.com';
+export const MIRROR = `${MIRROR_HOST}/api/v1`;
+export const RPC = MAINNET ? 'https://mainnet.hashio.io/api' : 'https://testnet.hashio.io/api';
+export const CHAIN_ID = MAINNET ? 295 : 296;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export const WINDOW_ABI = [
@@ -66,6 +70,23 @@ export interface WindowDeployment {
 }
 
 export function windowDeployment(dep: any): WindowDeployment {
+  if (MAINNET) {
+    const e = dep.escrows.holdfastWindow;
+    return {
+      address: e.address,
+      contractId: e.contractId,
+      windowSeconds: Number(e.window),
+      bountyTinybars: String(e.challengeBountyTinybars),
+      feed: dep.contracts.chainlinkHbarUsd,
+      router: e.params.router,
+      usd: e.params.usd,
+      topics: { decisions: dep.windowTopics.decisions.topicId, challenges: dep.windowTopics.challenges.topicId, results: dep.windowTopics.results.topicId },
+      agentAccount: dep.accounts.holdfastAgent.id,
+      refereeAddress: dep.accounts.windowReferee.evm,
+      refereeAccount: dep.accounts.windowReferee.id,
+      deployTx: e.deployTx,
+    };
+  }
   const e = dep.escrows.labWindow;
   return {
     address: e.address,
@@ -108,7 +129,7 @@ export async function allEvents(address: string): Promise<Ev[]> {
   const out: Ev[] = [];
   let url: string | null = `/contracts/${address}/results/logs?order=asc&limit=100`;
   while (url) {
-    const j: any = await mirrorGet(url.startsWith('/api/') ? `https://testnet.mirrornode.hedera.com${url}` : url);
+    const j: any = await mirrorGet(url.startsWith('/api/') ? `${MIRROR_HOST}${url}` : url);
     for (const l of j.logs ?? []) {
       try {
         const p = iface.parseLog({ topics: l.topics, data: l.data });
@@ -137,7 +158,7 @@ export async function topicSince(topicId: string, afterSeq: number): Promise<Msg
   const out: Msg[] = [];
   let url: string | null = `/topics/${topicId}/messages?order=asc&limit=100&sequencenumber=gte:${afterSeq + 1}`;
   while (url) {
-    const j: any = await mirrorGet(url.startsWith('/api/') ? `https://testnet.mirrornode.hedera.com${url}` : url);
+    const j: any = await mirrorGet(url.startsWith('/api/') ? `${MIRROR_HOST}${url}` : url);
     for (const m of j.messages ?? []) {
       let json: any = null;
       try {
@@ -152,7 +173,7 @@ export async function topicSince(topicId: string, afterSeq: number): Promise<Msg
   return out;
 }
 
-export const provider = () => new ethers.JsonRpcProvider(RPC, 296, { staticNetwork: true });
+export const provider = () => new ethers.JsonRpcProvider(RPC, CHAIN_ID, { staticNetwork: true });
 export const reader = (d: WindowDeployment, p = provider()) => new ethers.Contract(d.address, WINDOW_ABI as unknown as string[], p);
 
 export async function pendingNow(c: ethers.Contract, pid: number): Promise<{ usdIn: bigint; queuedAt: number; status: (typeof STATUS)[number] }> {

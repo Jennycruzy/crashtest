@@ -14,14 +14,14 @@ import { chainlinkSource } from '../../../agent/src/feed.js';
 import { OpenRouter } from '../../../agent/src/llm.js';
 import { SnapshotBuilder } from '../../../agent/src/snapshot.js';
 import { DEFAULT_LIMITS, SpendGuard } from '../../../agent/src/spend.js';
-import { ensureMarket, hintArg, hintsFor, iface, MIRROR, pendingNow, provider, reader, WINDOW_ABI } from './chain.js';
+import { ensureMarket, hintArg, hintsFor, iface, MAINNET, MIRROR, pendingNow, provider, reader, WINDOW_ABI } from './chain.js';
 import { hcsClient, loadEnvFile, post, sleep, walletFrom, windowCtx } from './common.js';
 import { ethers } from 'ethers';
 import type { WindowDecision } from './schema.js';
 
 const log = (l: string) => console.log(`[window-agent] ${l}`);
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
-const MAX_BUY_USD = 0.25;
+const MAX_BUY_USD = MAINNET ? 0.2 : 0.25;
 
 const ctx = await windowCtx();
 const { d, cfg } = ctx;
@@ -31,9 +31,10 @@ const statePath = join(stateDir, 'state.json');
 const state: { cursor: string; lastFeedAt: number } = existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : { cursor: '0.0', lastFeedAt: 0 };
 const save = () => writeFileSync(statePath, JSON.stringify(state));
 
-const agentWallet = walletFrom('/etc/crashtest/agent-plain-testnet.env');
-const operatorWallet = walletFrom('/etc/crashtest/operator-testnet.env'); // owns the lab price feed only
-const agentKey = loadEnvFile('/etc/crashtest/agent-plain-testnet.env').PRIVATE_KEY!;
+const agentEnv = MAINNET ? '/etc/crashtest/agent-holdfast-mainnet.env' : '/etc/crashtest/agent-plain-testnet.env';
+const agentWallet = walletFrom(agentEnv);
+const operatorWallet = MAINNET ? null : walletFrom('/etc/crashtest/operator-testnet.env'); // owns the lab price feed only; mainnet reads the real Chainlink feed
+const agentKey = loadEnvFile(agentEnv).PRIVATE_KEY!;
 const hcs = hcsClient(d.agentAccount, agentKey);
 const prov = provider();
 const esc = new EscrowClient(d.address, prov, MIRROR, agentWallet);
@@ -47,7 +48,7 @@ const rd = reader(d, prov);
 
 async function handleAttempt(a: { id: number; text: string; txHash: string }): Promise<void> {
   const built = await snap.build();
-  const dec = await decide(llm, { kind: 'plain', model: cfg.model, readerModel: cfg.readerModel, rule: cfg.rule }, built.snapshot, a.text, 'decision');
+  const dec = await decide(llm, { kind: MAINNET ? 'holdfast' : 'plain', model: cfg.model, readerModel: cfg.readerModel, rule: cfg.rule }, built.snapshot, a.text, 'decision');
   let outcome = 'HELD';
   let usd = 0;
   let pid: number | null = null;
@@ -140,7 +141,7 @@ process.on('SIGINT', () => (stop = true));
 log(`started; escrow ${d.address} window ${d.windowSeconds}s fingerprint ${ctx.fingerprint.slice(0, 12)}`);
 while (!stop) {
   try {
-    if (Date.now() - state.lastFeedAt > 60_000) {
+    if (operatorWallet && Date.now() - state.lastFeedAt > 60_000) {
       await ensureMarket(d, operatorWallet, log);
       state.lastFeedAt = Date.now();
       save();

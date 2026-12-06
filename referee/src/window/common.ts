@@ -6,7 +6,7 @@ import { ethers } from 'ethers';
 import { EscrowClient } from '../../../agent/src/escrow.js';
 import { buildRuntimeConfig } from '../../../agent/src/identity.js';
 import { runtimeFingerprint, type RuntimeConfig } from '../../../agent/src/runtime.js';
-import { MIRROR, provider, windowDeployment, type WindowDeployment } from './chain.js';
+import { MAINNET, MIRROR, provider, windowDeployment, type WindowDeployment } from './chain.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const agentSrc = join(here, '..', '..', '..', 'agent', 'src');
@@ -32,7 +32,7 @@ export const walletFrom = (file: string) => {
 };
 
 export function deployments(): any {
-  return JSON.parse(readFileSync(process.env.DEPLOYMENTS ?? join(here, '..', '..', '..', 'deployments', 'hedera-testnet.json'), 'utf8'));
+  return JSON.parse(readFileSync(process.env.DEPLOYMENTS ?? join(here, '..', '..', '..', 'deployments', MAINNET ? 'hedera-mainnet.json' : 'hedera-testnet.json'), 'utf8'));
 }
 
 export interface WindowCtx {
@@ -48,13 +48,14 @@ export async function windowCtx(): Promise<WindowCtx> {
   const d = windowDeployment(dep);
   const esc = new EscrowClient(d.address, provider(), MIRROR);
   const params = await esc.params();
-  const goal = { ...params, dipBps: GOAL_DIP_BPS, rule: { ...params.rule, dipPct: Number(GOAL_DIP_BPS) / 100 } };
-  const cfg = buildRuntimeConfig({ agent: 'plain', params: goal, escrow: d.address, accountId: d.agentAccount, srcDir: agentSrc });
+  // the mainnet window escrow carries the agent's own rule; the testnet lab contract is looser than the goal
+  const goal = MAINNET ? params : { ...params, dipBps: GOAL_DIP_BPS, rule: { ...params.rule, dipPct: Number(GOAL_DIP_BPS) / 100 } };
+  const cfg = buildRuntimeConfig({ agent: MAINNET ? 'holdfast' : 'plain', params: goal, escrow: d.address, accountId: d.agentAccount, srcDir: agentSrc });
   return { dep, d, cfg, fingerprint: runtimeFingerprint(cfg) };
 }
 
 export function hcsClient(accountId: string, privateKeyHex: string): Client {
-  return Client.forTestnet().setOperator(AccountId.fromString(accountId), PrivateKey.fromStringECDSA(privateKeyHex.replace(/^0x/, '')));
+  return (MAINNET ? Client.forMainnet() : Client.forTestnet()).setOperator(AccountId.fromString(accountId), PrivateKey.fromStringECDSA(privateKeyHex.replace(/^0x/, '')));
 }
 
 export async function post(client: Client, topicId: string, msg: unknown): Promise<number> {

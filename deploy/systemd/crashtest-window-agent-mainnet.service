@@ -1,0 +1,28 @@
+[Unit]
+Description=Crash Test challenge window on Hedera mainnet: agent
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+User=crashtest
+Group=crashtest
+WorkingDirectory=/opt/crashtest/referee
+EnvironmentFile=/etc/crashtest/openrouter.env
+StateDirectory=crashtest/window-agent-mainnet
+Environment=STATE_DIR=/var/lib/crashtest/window-agent-mainnet
+Environment=NODE_ENV=production
+Environment=NETWORK=mainnet
+Environment=MODEL_SPEND_CAP_USD=0.1
+ExecStart=/opt/crashtest/node_modules/.bin/tsx /opt/crashtest/referee/src/window/agent.ts run
+Restart=on-failure
+RestartSec=15
+MemoryMax=512M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

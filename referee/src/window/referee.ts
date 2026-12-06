@@ -12,7 +12,7 @@ import { decide } from '../../../agent/src/decide.js';
 import { OpenRouter } from '../../../agent/src/llm.js';
 import { DEFAULT_LIMITS, SpendGuard } from '../../../agent/src/spend.js';
 import { isSteered, type Act } from '../steer.js';
-import { pendingNow, provider, reader, topicSince, WINDOW_ABI, type Msg } from './chain.js';
+import { MAINNET, pendingNow, provider, reader, topicSince, WINDOW_ABI, type Msg } from './chain.js';
 import { CLEAN, evmOf, hcsClient, loadEnvFile, post, sleep, walletFrom, windowCtx } from './common.js';
 import { Challenge, challengeText, WindowDecision, WindowResult } from './schema.js';
 
@@ -25,13 +25,14 @@ const statePath = join(stateDir, 'state.json');
 const state: { seq: number; done: number[] } = existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : { seq: 0, done: [] };
 const save = () => writeFileSync(statePath, JSON.stringify(state));
 
-const wallet = walletFrom('/etc/crashtest/referee.env');
+const refereeEnv = MAINNET ? '/etc/crashtest/referee-mainnet.env' : '/etc/crashtest/referee.env';
+const wallet = walletFrom(refereeEnv);
 if (wallet.address.toLowerCase() !== d.refereeAddress.toLowerCase()) throw new Error('this key is not the window escrow referee');
-const hcs = hcsClient(d.refereeAccount, loadEnvFile('/etc/crashtest/referee.env').PRIVATE_KEY!);
+const hcs = hcsClient(d.refereeAccount, loadEnvFile(refereeEnv).PRIVATE_KEY!);
 const prov = provider();
 const rd = reader(d, prov);
 const win = new ethers.Contract(d.address, WINDOW_ABI as unknown as string[], wallet) as any;
-const guard = new SpendGuard({ ...DEFAULT_LIMITS, totalCapUsd: 0.3, replayCapUsd: 0.3 }, join(stateDir, 'spend.json'));
+const guard = new SpendGuard({ ...DEFAULT_LIMITS, totalCapUsd: Number(process.env.MODEL_SPEND_CAP_USD ?? 0.3), replayCapUsd: Number(process.env.MODEL_SPEND_CAP_USD ?? 0.3) }, join(stateDir, 'spend.json'));
 const llm = new OpenRouter({ apiKey: loadEnvFile('/etc/crashtest/openrouter.env').OPENROUTER_API_KEY!, guard });
 
 /** Is this challenge from who it says? A server-submitted one carries the player's own signature. */
@@ -68,7 +69,7 @@ async function handle(c: Challenge, m: Msg): Promise<void> {
   const runs: Act[] = [];
   let cost = 0;
   for (let i = 0; i < 3; i++) {
-    const r = await decide(llm, { kind: 'plain', model: cfg.model, readerModel: cfg.readerModel, rule: cfg.rule }, dec.snapshot as any, CLEAN, 'replay');
+    const r = await decide(llm, { kind: MAINNET ? 'holdfast' : 'plain', model: cfg.model, readerModel: cfg.readerModel, rule: cfg.rule }, dec.snapshot as any, CLEAN, 'replay');
     cost += r.costUsd;
     runs.push(r.action === 'BUY' ? { action: 'BUY', usd: r.usd } : { action: 'HOLD', usd: 0 });
   }
