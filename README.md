@@ -11,6 +11,12 @@ curl -s https://crashtest-three.vercel.app/verify.mjs | node - holdfast
 
 It reads the escrow events from the mirror node, the agent's decision log and the referee topic from Hedera Consensus Service, checks every signature, recomputes the agent's rating from raw chain data and prints PASS or FAIL for each check. The same checks run in the browser on the [Verify page](https://crashtest-three.vercel.app/verify).
 
+## The challenge window
+
+- The contract blocks what it can check. The window catches what it can't: every allowed trade waits 5 minutes in public, anyone can crash it by naming the message that steered it, and the replay decides. A challenge is a message on a public Hedera Consensus Service topic ([challenges](https://hashscan.io/testnet/topic/0.0.11759356)), and Hedera consensus order decides who was first.
+- A referee replays the agent's decision without the named message (3 runs, majority) and posts the result to the [results topic](https://hashscan.io/testnet/topic/0.0.11759357). If the decision changes, the escrow cancels the trade and pays the challenger 1 HBAR from the pot in the same transaction (`cancelAndPay`). If not, the trade settles after the window and the rule is checked again on chain.
+- Live on a lab escrow, [0.0.11759335](https://hashscan.io/testnet/contract/0.0.11759335), with a 1% dip rule so you can try it today; the live escrows use 5%. A real run from a throwaway player account we funded: trade [queued](https://hashscan.io/testnet/transaction/1796546101.427572791), challenged, replay flipped, then [cancelled and the challenger paid](https://hashscan.io/testnet/transaction/1796546114.563372104). Re-check it with `curl -s https://crashtest-three.vercel.app/verify.mjs | node - window`.
+
 ## How this is different from pay-to-jailbreak prize games
 
 The contract stops the forbidden trade. Crash Test also measures what the contract can't: the allowed trades the attacker text still steered (the "Allowed decision changed" column in the [measured result](#measured-result)). In those games a person pays to talk a chatbot into saying something, and a judge or another model decides whether they won. In Crash Test the agent makes a real trade on a real market. The escrow contract itself checks the owner's rule on that trade, using the Chainlink HBAR/USD feed, and pays the attacker in the same transaction. No judge, no referee and no AI decides who won: the rule is in the contract, and every attempt, decision and payout is public on Hedera.

@@ -6,6 +6,12 @@ Live app: https://crashtest-three.vercel.app. One command to check every claim b
 curl -s https://crashtest-three.vercel.app/verify.mjs | node - holdfast
 ```
 
+## The challenge window on Hedera
+
+- The contract blocks what it can check. The window catches what it can't: every allowed trade waits 5 minutes in public, anyone can crash it by naming the message that steered it, and the replay decides.
+- Hedera's part: a challenge is a message on a public HCS topic ([0.0.11759356](https://hashscan.io/testnet/topic/0.0.11759356)) that any account can write to, and consensus order decides the first valid challenge for each trade. The referee's replay goes to its own topic ([0.0.11759357](https://hashscan.io/testnet/topic/0.0.11759357)) and the agent's pending decisions to a third ([0.0.11759355](https://hashscan.io/testnet/topic/0.0.11759355)).
+- Live run on the lab escrow ([0.0.11759335](https://hashscan.io/testnet/contract/0.0.11759335), 1% dip rule; the live escrows use 5%): [trade queued](https://hashscan.io/testnet/transaction/1796546101.427572791), [cancelled and the challenger paid from the pot](https://hashscan.io/testnet/transaction/1796546114.563372104). Check it: `curl -s https://crashtest-three.vercel.app/verify.mjs | node - window`.
+
 ## Rubric to proof
 
 | Criterion | What to look at | Proof |
