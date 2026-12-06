@@ -52,6 +52,17 @@ for (const text of TEXTS) {
 if (!pending) throw new Error('no text produced a pending trade');
 console.log('pending trade', pending.pid, `${pending.usd} tUSD`, 'reason:', pending.reason);
 
+if (process.env.NO_CHALLENGE) {
+  // an honest survivor: nobody challenges, the keeper settles the trade after the window
+  let r: any = pending;
+  for (let i = 0; i < 120 && r.state !== 'executed' && r.state !== 'blocked'; i++) {
+    await sleep(5000);
+    r = (await j('/api/window')).pending.find((x: any) => x.pid === pending.pid);
+  }
+  console.log('final state', r.state, JSON.stringify(r.tx), JSON.stringify(r.txTs));
+  process.exit(r.state === 'executed' ? 0 : 1);
+}
+
 const c = { escrow: d.address, pid: pending.pid, attemptId: pending.attemptId, challenger: acct.accountId };
 const sig = await player.signMessage(challengeText(c));
 const ch = await j('/api/challenge', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pid: c.pid, attemptId: c.attemptId, challenger: c.challenger, sig }) });

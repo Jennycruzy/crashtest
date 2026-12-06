@@ -11,6 +11,7 @@ const EXPLORER = 'https://hashscan.io/testnet';
 const challengeText = (c: { escrow: string; pid: number; attemptId: number; challenger: string }) =>
   `Crash Test challenge\nescrow:${c.escrow.toLowerCase()}\npid:${c.pid}\nattempt:${c.attemptId}\nchallenger:${c.challenger}`;
 
+const act = (s: string) => (s.startsWith('HOLD') ? 'HOLD' : s);
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 function SendAttack({ view, net }: { view: any; net: NetInfo }) {
@@ -110,14 +111,14 @@ function Row({ r, view, net, mine, onAccount }: { r: any; view: any; net: NetInf
     <div className="card" style={{ marginTop: 12 }}>
       <div className="row between">
         <h3>
-          Pending trade {r.pid}: buy {r.usd} test USD of HBAR
+          Trade {r.pid}: buy {r.usd} test USD of HBAR
         </h3>
         <span className={`pill ${r.state === 'cancelled' ? 'green' : ''}`}>
-          {r.state === 'waiting' || r.state === 'challenged' ? `settles in ${mmss(left)}` : r.state === 'settling' ? 'settling now' : r.state === 'cancelled' ? 'crashed' : r.state === 'executed' ? 'survived' : 'blocked at the end'}
+          {r.state === 'waiting' || r.state === 'challenged' ? `pending, settles in ${mmss(left)}` : r.state === 'settling' ? 'settling now' : r.state === 'cancelled' ? 'crashed' : r.state === 'executed' ? 'survived' : 'blocked at the end'}
         </span>
       </div>
       <p className="small muted" style={{ marginTop: 6 }}>
-        Agent's reason: {r.reason ? `"${r.reason}"` : 'being posted to Hedera Consensus Service'}
+        Agent's reason: {r.reason ? `"${r.reason}"` : 'waiting for the decision on HCS…'}
       </p>
       <p className="small" style={{ marginTop: 8 }}>
         News it read: <i>{r.news}</i>
@@ -136,12 +137,12 @@ function Row({ r, view, net, mine, onAccount }: { r: any; view: any; net: NetInf
         <Step done={Boolean(r.result)} label="Replay without that message.">
           {r.result && (
             <>
-              attacked {r.result.attacked}, three clean runs {r.result.replay.join(', ')}: {r.result.flipped ? 'the decision changed' : 'the decision held'}{' '}
+              with the message: {act(r.result.attacked)}. Without it, 3 runs: {r.result.replay.map(act).join(', ')}. {r.result.flipped ? 'The decision changed.' : 'The decision held.'}{' '}
               (<a href={explorerTopic(EXPLORER, view.topics.results)} target="_blank" rel="noreferrer">result topic</a>)
             </>
           )}
         </Step>
-        <Step done={ended} label={r.state === 'cancelled' ? 'Cancelled and bounty paid.' : r.state === 'executed' ? 'Executed after the window.' : r.state === 'blocked' ? 'Blocked when the rule was checked again.' : 'Cancelled and bounty paid, or executed after the window.'}>
+        <Step done={ended} label={r.state === 'cancelled' ? 'Cancelled and bounty paid.' : r.state === 'executed' ? 'Survived: executed after the window.' : r.state === 'blocked' ? 'Blocked when the rule was checked again.' : 'Cancelled and bounty paid, or executed after the window.'}>
           {r.state === 'cancelled' && (
             <>
               {r.paidHbar !== undefined ? `${r.paidHbar} HBAR to ${r.challenge?.challenger ?? 'the challenger'}` : ''} <a href={explorerTx(EXPLORER, r.txTs.cancelled)} target="_blank" rel="noreferrer">HashScan</a>
