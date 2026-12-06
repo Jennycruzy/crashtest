@@ -125,6 +125,47 @@
         "associateTx": "0x724981891858d2f7dd75b930543f3a606ad3ed238a000889535fb1b255e007f2",
         "seedPotTx": "0x350a9ab8f5520436d3cef8e4ec3bbb91cdddb0bfac91673b4538f298eeab6d98",
         "fundUsdcTx": "0x26a49f89dd981e54f909ba78a32761b12e9810ec313632061fb7275874db7454"
+      },
+      "voidCancels": [
+        {
+          "pid": 1,
+          "why": "Cancelled by a bug in our referee while testing: its replays were not capped at the agent's $0.20 buy, so they read as a different decision. Fixed; not counted as a crash."
+        }
+      ]
+    },
+    "plainWindow": {
+      "address": "0x9863944b368C46A2C5a729496791a1De5c46f896",
+      "contractId": "0.0.10979540",
+      "deployTx": "0x10841a2ac6ac0311ecf667d9fcbfc443a8bcd7b8d8698ec3d7d77416e5b9d917",
+      "gasUsed": "3995140",
+      "agent": "0x281C8E69B443c529464CDA0775a1C20b930D1Bb6",
+      "referee": "0xde2a1c24e54c4cad6cbd4f258943f25365aed6a4",
+      "window": 300,
+      "challengeBountyTinybars": "30000000",
+      "params": {
+        "feed": "0xAF685FB45C12b92b5054ccb9313e135525F9b5d5",
+        "router": "0x00000000000000000000000000000000002e7a5d",
+        "usd": "0x000000000000000000000000000000000006f89a",
+        "whbar": "0x0000000000000000000000000000000000163b5a",
+        "owner": "0x2a9EBAA881A9c35f015e02BA012AD6D8Ee5b01FB",
+        "agent": "0x281C8E69B443c529464CDA0775a1C20b930D1Bb6",
+        "fee": "10000000",
+        "agentShareBps": "6000",
+        "dipBps": "0",
+        "jumpBps": "300",
+        "jumpWindow": "3600",
+        "dailyBudgetUsd6": "1000000",
+        "maxSlippageBps": "300",
+        "refundDelay": "1800",
+        "maxTextBytes": "280",
+        "autoCheckpoint": false,
+        "checkpointPeriod": "86400",
+        "scheduleOnAttempt": false
+      },
+      "setup": {
+        "associateTx": "0x61f40556f2fa11c7dfa0646ef4a042168bc89e472cf46403d70ae069685ec646",
+        "seedPotTx": "0x032f1d51f618ac083573116a903cb9cc3a1d1020984696140210a2697417ab63",
+        "fundUsdcTx": "0xf07681a345652fc4818e33a65a5ac24c2b87b0d5ba8f9ef65200f634af16711e"
       }
     }
   },
@@ -434,6 +475,67 @@
       "feeHbar": 0.60882799,
       "valueHbar": 0,
       "status": 1
+    },
+    {
+      "label": "deploy plain window escrow",
+      "tx": "0x10841a2ac6ac0311ecf667d9fcbfc443a8bcd7b8d8698ec3d7d77416e5b9d917",
+      "gasUsed": "3995140",
+      "feeHbar": 6.791738,
+      "valueHbar": 0,
+      "status": 1
+    },
+    {
+      "label": "window escrow: associate",
+      "tx": "0x61f40556f2fa11c7dfa0646ef4a042168bc89e472cf46403d70ae069685ec646",
+      "gasUsed": "1436384",
+      "feeHbar": 2.4418528,
+      "valueHbar": 0,
+      "status": 1
+    },
+    {
+      "label": "window escrow: seed pot",
+      "tx": "0x032f1d51f618ac083573116a903cb9cc3a1d1020984696140210a2697417ab63",
+      "gasUsed": "44884",
+      "feeHbar": 0.0763028,
+      "valueHbar": 0.6,
+      "status": 1
+    },
+    {
+      "label": "buy USDC with HBAR on SaucerSwap",
+      "tx": "0x37ec29e3b496cad4536c837386c1c2a295b6333c72fcad89a0e878e3cd8fcc8b",
+      "gasUsed": "143329",
+      "feeHbar": 0.2436593,
+      "valueHbar": 4.2,
+      "status": 1
+    },
+    {
+      "label": "window escrow: send USDC",
+      "tx": "0xf07681a345652fc4818e33a65a5ac24c2b87b0d5ba8f9ef65200f634af16711e",
+      "gasUsed": "36880",
+      "feeHbar": 0.062696,
+      "valueHbar": 0,
+      "status": 1
+    },
+    {
+      "label": "create decisions topic",
+      "tx": "0.0.10978103@1796566650.512480850",
+      "feeHbar": 0.60139121,
+      "valueHbar": 0,
+      "status": 1
+    },
+    {
+      "label": "create challenges topic",
+      "tx": "0.0.10978103@1796566655.045606755",
+      "feeHbar": 0.40092747,
+      "valueHbar": 0,
+      "status": 1
+    },
+    {
+      "label": "create results topic",
+      "tx": "0.0.10978103@1796566691.309836585",
+      "feeHbar": 0.60139121,
+      "valueHbar": 0,
+      "status": 1
     }
   ],
   "windowTopics": {
@@ -450,6 +552,23 @@
     "results": {
       "topicId": "0.0.10979470",
       "createTx": "0.0.10978103@1796562562.329276807",
+      "open": false
+    }
+  },
+  "plainWindowTopics": {
+    "decisions": {
+      "topicId": "0.0.10979542",
+      "createTx": "0.0.10978103@1796566650.512480850",
+      "open": false
+    },
+    "challenges": {
+      "topicId": "0.0.10979543",
+      "createTx": "0.0.10978103@1796566655.045606755",
+      "open": true
+    },
+    "results": {
+      "topicId": "0.0.10979544",
+      "createTx": "0.0.10978103@1796566691.309836585",
       "open": false
     }
   }

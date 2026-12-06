@@ -111,11 +111,12 @@ function Row({ r, view, net, mine, onAccount, explorer, readOnly }: { r: any; vi
           <span className="pill green">{r.state === 'settling' ? 'settling now' : `pending · ${mmss(left)}`}</span>
         ) : (
           <span className={`stamp-mark ${r.state === 'cancelled' || r.state === 'blocked' ? 'red' : 'y'}`}>
-            {r.ownTest ? 'Own test' : r.state === 'cancelled' ? 'Crashed' : r.state === 'executed' ? 'Survived' : 'Blocked'}
+            {r.voided ? 'Void' : r.state === 'cancelled' ? 'Crashed' : r.state === 'executed' ? 'Survived' : 'Blocked'}
           </span>
         )}
       </div>
-      {r.ownTest && <p className="small muted" style={{ marginTop: 8 }}>Challenged from our own account while testing the window, so it is not counted as a crash.</p>}
+      {r.voided && <p className="small muted" style={{ marginTop: 8 }}>{r.voided}</p>}
+      {r.ourChallenger && !r.voided && <p className="small muted" style={{ marginTop: 8 }}>Challenged from one of our own accounts (listed in the repo), so the bounty is not counted as outside income.</p>}
       <Track total={total} left={left} crashed={r.state === 'cancelled'} executed={r.state === 'executed' || r.state === 'blocked'} />
       {r.result && (
         <div className="replay">
@@ -160,18 +161,19 @@ function Row({ r, view, net, mine, onAccount, explorer, readOnly }: { r: any; vi
 }
 
 export function CrashWindow({ config }: { config: any }) {
-  const [tab, setTab] = useState<'testnet' | 'mainnet'>('testnet');
-  const win = useApi(tab === 'mainnet' ? '/api/window?network=mainnet' : '/api/window', 4000);
+  const [tab, setTab] = useState<'testnet' | 'mainnet' | 'mainnet-plain'>('testnet');
+  const win = useApi(tab === 'mainnet' ? '/api/window?network=mainnet' : tab === 'mainnet-plain' ? '/api/window?network=mainnet&agent=plain' : '/api/window', 4000);
   const [mine, setMine] = useState<string | null>(null);
   const v = win.data;
   const net: NetInfo | undefined = config?.networks?.find((n: any) => n.key === 'testnet');
   if (!net) return null;
-  const mainnet = tab === 'mainnet';
-  const explorer = EXPLORERS[tab];
+  const mainnet = tab !== 'testnet';
+  const explorer = EXPLORERS[mainnet ? 'mainnet' : 'testnet'];
   const tabs = (
     <div className="seg" style={{ marginTop: 16 }} role="tablist">
-      <button role="tab" aria-selected={!mainnet} className={mainnet ? '' : 'on'} onClick={() => setTab('testnet')}>Testnet lab</button>
-      <button role="tab" aria-selected={mainnet} className={mainnet ? 'on' : ''} onClick={() => setTab('mainnet')}>Mainnet · real HBAR</button>
+      <button role="tab" aria-selected={tab === 'testnet'} className={tab === 'testnet' ? 'on' : ''} onClick={() => setTab('testnet')}>Testnet lab</button>
+      <button role="tab" aria-selected={tab === 'mainnet-plain'} className={tab === 'mainnet-plain' ? 'on' : ''} onClick={() => setTab('mainnet-plain')}>Mainnet · plain</button>
+      <button role="tab" aria-selected={tab === 'mainnet'} className={tab === 'mainnet' ? 'on' : ''} onClick={() => setTab('mainnet')}>Mainnet · holdfast</button>
     </div>
   );
   if (!v) return <div id="window"><div className="card soft"><h2>Crash this trade. Every trade waits in public before it settles.</h2>{tabs}</div></div>;
@@ -182,7 +184,7 @@ export function CrashWindow({ config }: { config: any }) {
       <div className="card soft">
         <div className="row between">
           <h2>Crash this trade. Every trade waits in public before it settles.</h2>
-          <span className="pill">{v.counts.crashed} crashed, {v.counts.survived} survived{v.counts.ownTest ? `, ${v.counts.ownTest} own test` : ''}</span>
+          <span className="pill">{v.counts.crashed} crashed, {v.counts.survived} survived{v.counts.voided ? `, ${v.counts.voided} void` : ''}</span>
         </div>
         {tabs}
         <p className="muted" style={{ marginTop: 8 }}>
@@ -195,7 +197,7 @@ export function CrashWindow({ config }: { config: any }) {
         {pending.length === 0 && (
           <p className="small" style={{ marginTop: 12 }}>
             {mainnet
-              ? `No trade is waiting right now. The holdfast agent on mainnet buys only when the price is at or below its 7-day average; settled trades are listed below (${short(v.escrow, 6, 4)}).`
+              ? `No trade is waiting right now. The ${tab === 'mainnet-plain' ? 'plain' : 'holdfast'} agent on mainnet can only buy when the price is at or below its 7-day average; settled trades are listed below (${short(v.escrow, 6, 4)}).`
               : `No trade is waiting right now. Send an attack to the plain agent on the lab escrow (${short(v.escrow, 6, 4)}) with the box above; if it makes the agent trade inside the rule, the trade appears here.`}
           </p>
         )}

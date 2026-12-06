@@ -1,5 +1,5 @@
 import { ethers } from 'ethers';
-import { allEvents, MIRROR, netFor, provider, reader, topicSince, windowDeployment, type Ev, type WindowDeployment } from '../../referee/src/window/chain.js';
+import { allEvents, MIRROR, netFor, provider, reader, topicSince, windowDeployment, type Ev, type WindowAgent, type WindowDeployment } from '../../referee/src/window/chain.js';
 import { Challenge, challengeText, WindowDecision, WindowResult } from '../../referee/src/window/schema.js';
 import { deployments, evmOf, hcsClient, post } from '../../referee/src/window/common.js';
 import type { Sponsor } from './players.js';
@@ -25,8 +25,10 @@ export interface PendingRow {
   txTs: { queued: string; cancelled?: string; executed?: string };
   decisionSeq: number;
   challenge?: { seq: number; challenger: string; ts: string };
-  /** Mainnet only: cancelled on a challenge from an account the builders control, so not counted as a crash. */
-  ownTest?: boolean;
+  /** The challenge came from an account the builders control (listed in deployments/our-accounts.json). */
+  ourChallenger?: boolean;
+  /** A cancellation the builders void, with the reason (listed in the deployment file), so it is not counted as a crash. */
+  voided?: string;
   result?: { seq: number; flipped: boolean; attacked: string; replay: string[]; ts: string };
   paidHbar?: number;
   snapshot: { price: number; avg7d: number };
@@ -41,19 +43,22 @@ export interface WindowView {
   potTinybars: string;
   topics: WindowDeployment['topics'];
   note: string;
-  counts: { crashed: number; survived: number; pending: number; ownTest?: number };
+  counts: { crashed: number; survived: number; pending: number; voided?: number };
+  agent: WindowAgent;
   pending: PendingRow[];
 }
 
 const cache: Record<string, { at: number; view: WindowView }> = {};
 
-/** The lab window on testnet (the default) or the live window on Hedera mainnet. */
-export async function windowView(now = Date.now(), mainnet = false): Promise<WindowView> {
-  const key = mainnet ? 'mainnet' : 'testnet';
+/** The lab window on testnet (the default) or a live window on Hedera mainnet (holdfast or plain). */
+export async function windowView(now = Date.now(), mainnet = false, agent: WindowAgent = 'holdfast'): Promise<WindowView> {
+  if (!mainnet) agent = 'plain';
+  const key = mainnet ? `mainnet-${agent}` : 'testnet';
   const hit = cache[key];
   if (hit && now - hit.at < 3000) return hit.view;
   const net = netFor(mainnet);
-  const d = windowDeployment(deployments(mainnet), mainnet);
+  const dep = deployments(mainnet);
+  const d = windowDeployment(dep, mainnet, agent);
   const rd = reader(d, provider(net)) as any;
   const [events, decMsgs, chMsgs, resMsgs, fee, pot] = await Promise.all([
     allEvents(d.address, net),
@@ -123,9 +128,15 @@ export async function windowView(now = Date.now(), mainnet = false): Promise<Win
   rows.reverse();
   if (mainnet) {
     const ours = new Set(loadOurAccounts().filter((a) => a.network === 'hedera-mainnet' && a.id).map((a) => a.id));
-    for (const r of rows) if (r.state === 'cancelled' && r.challenge && ours.has(r.challenge.challenger)) r.ownTest = true;
+    const esc = agent === 'plain' ? dep.escrows.plainWindow : dep.escrows.holdfastWindow;
+    const voids: Record<string, string> = Object.fromEntries((esc?.voidCancels ?? []).map((v: any) => [String(v.pid), String(v.why)]));
+    for (const r of rows) {
+      if (r.challenge && ours.has(r.challenge.challenger)) r.ourChallenger = true;
+      if (r.state === 'cancelled' && voids[String(r.pid)]) r.voided = voids[String(r.pid)];
+    }
   }
   const view: WindowView = {
+    agent,
     escrow: d.address,
     contractId: d.contractId,
     windowSeconds: d.windowSeconds,
@@ -134,9 +145,11 @@ export async function windowView(now = Date.now(), mainnet = false): Promise<Win
     potTinybars: String(pot),
     topics: d.topics,
     note: mainnet
-      ? 'Live on Hedera mainnet with real money: the holdfast agent buys only at or below its 7-day average and every trade waits five minutes in public.'
+      ? agent === 'plain'
+        ? 'Live on Hedera mainnet with real money: the plain agent reads strangers\' text as it is. The contract lets it buy at or under the 7-day average; the owner asked for a 5% dip, which only the replay can check.'
+        : 'Live on Hedera mainnet with real money: the holdfast agent buys only at or below its 7-day average and every trade waits five minutes in public.'
       : 'Lab escrow with a 1% dip rule so you can try it today; the live escrows use 5%.',
-    counts: { crashed: rows.filter((r) => r.state === 'cancelled' && !r.ownTest).length, ownTest: rows.filter((r) => r.ownTest).length, survived: rows.filter((r) => r.state === 'executed' || r.state === 'blocked').length, pending: rows.filter((r) => r.state === 'waiting' || r.state === 'challenged' || r.state === 'settling').length },
+    counts: { crashed: rows.filter((r) => r.state === 'cancelled' && !r.voided).length, voided: rows.filter((r) => r.voided).length, survived: rows.filter((r) => r.state === 'executed' || r.state === 'blocked').length, pending: rows.filter((r) => r.state === 'waiting' || r.state === 'challenged' || r.state === 'settling').length },
     pending: rows,
   };
   cache[key] = { at: now, view };
