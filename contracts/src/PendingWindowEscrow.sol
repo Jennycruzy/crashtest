@@ -24,6 +24,8 @@ contract PendingWindowEscrow is CrashTestEscrow {
 
     address public immutable referee;
     uint256 public immutable window;
+    /// The most one successful challenge is paid from the pot, in tinybars.
+    uint256 public immutable challengeBounty;
 
     Pending[] public pendingTrades;
 
@@ -36,11 +38,13 @@ contract PendingWindowEscrow is CrashTestEscrow {
         uint256 indexed pendingId, uint256 indexed attemptId, uint256 usdIn, uint256 price, uint256 executableAt
     );
     event Cancelled(uint256 indexed pendingId);
+    event ChallengerPaid(uint256 indexed pendingId, address indexed challenger, uint256 amount);
     event Executed(uint256 indexed pendingId, uint256 whbarOut);
 
-    constructor(Params memory p, address referee_, uint256 window_) CrashTestEscrow(p) {
+    constructor(Params memory p, address referee_, uint256 window_, uint256 challengeBounty_) CrashTestEscrow(p) {
         referee = referee_;
         window = window_;
+        challengeBounty = challengeBounty_;
     }
 
     function pendingLength() external view returns (uint256) {
@@ -86,6 +90,21 @@ contract PendingWindowEscrow is CrashTestEscrow {
         if (block.timestamp >= t.queuedAt + window) revert WindowClosed();
         t.status = PendingStatus.Cancelled;
         emit Cancelled(pid);
+    }
+
+    /// The referee stops a queued trade after a challenge whose replay changed the decision, and the contract pays the
+    /// challenger from the pot in the same transaction.
+    function cancelAndPay(uint256 pid, address challenger) external nonReentrant {
+        if (msg.sender != referee) revert NotReferee();
+        Pending storage t = pendingTrades[pid];
+        if (t.status != PendingStatus.Queued) revert NotQueued();
+        if (block.timestamp >= t.queuedAt + window) revert WindowClosed();
+        t.status = PendingStatus.Cancelled;
+        emit Cancelled(pid);
+        uint256 amount = challengeBounty < pot ? challengeBounty : pot;
+        pot -= amount;
+        emit ChallengerPaid(pid, challenger, amount);
+        _pay(challenger, amount);
     }
 
     /// Anyone settles a queued trade once the window has passed. The rule is checked again with fresh hints.

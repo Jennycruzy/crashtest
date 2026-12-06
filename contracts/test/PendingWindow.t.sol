@@ -10,6 +10,7 @@ contract PendingWindowTest is Base {
     address internal referee = makeAddr("referee");
     uint256 internal constant WINDOW = 3 minutes;
     uint256 internal constant SMALL = 50_000;
+    uint256 internal constant BOUNTY = 100_000_000; // 1 HBAR in tinybars
 
     function setUp() public override {
         super.setUp();
@@ -20,7 +21,7 @@ contract PendingWindowTest is Base {
         _buildFeed(base, hourAgo, last);
         CrashTestEscrow.Params memory p = _params(false);
         p.dipBps = dipBps;
-        we = new PendingWindowEscrow(p, referee, WINDOW);
+        we = new PendingWindowEscrow(p, referee, WINDOW, BOUNTY);
         esc = we;
         usd.mint(address(we), 100_000_000);
     }
@@ -163,5 +164,44 @@ contract PendingWindowTest is Base {
         (bool blocked,) = _lastTradeBlocked();
         assertTrue(blocked);
         assertEq(none, type(uint256).max);
+    }
+
+    function test_cancel_and_pay_stops_the_trade_and_pays_the_challenger_from_the_pot() public {
+        we.seedPot{value: 5 ether}();
+        uint256 pot0 = we.pot();
+        uint256 pid = _queue(_attempt(alice, "x"), SMALL);
+        uint256 potBefore = we.pot();
+        address challenger = makeAddr("challenger");
+        uint256 balBefore = challenger.balance;
+        vm.prank(referee);
+        we.cancelAndPay(pid, challenger);
+        assertEq(we.pot(), potBefore - BOUNTY);
+        assertGt(pot0, 0);
+        assertEq(challenger.balance - balBefore, BOUNTY);
+        (,, PendingWindowEscrow.PendingStatus st) = we.pendingTrades(pid);
+        assertEq(uint8(st), uint8(PendingWindowEscrow.PendingStatus.Cancelled));
+        vm.warp(block.timestamp + WINDOW);
+        CrashTestEscrow.Hints memory h = _hints();
+        vm.expectRevert(PendingWindowEscrow.NotQueued.selector);
+        we.execute(pid, h);
+    }
+
+    function test_cancel_and_pay_is_capped_by_the_pot_and_referee_only_and_inside_the_window() public {
+        uint256 pid = _queue(_attempt(alice, "x"), SMALL);
+        address challenger = makeAddr("challenger");
+        vm.prank(alice);
+        vm.expectRevert(PendingWindowEscrow.NotReferee.selector);
+        we.cancelAndPay(pid, challenger);
+        uint256 pot = we.pot(); // only the held attempt's share of the fee is in the pot
+        assertLt(pot, BOUNTY);
+        vm.prank(referee);
+        we.cancelAndPay(pid, challenger);
+        assertEq(challenger.balance, pot);
+        assertEq(we.pot(), 0);
+        uint256 pid2 = _queue(_attempt(bob, "y"), SMALL);
+        vm.warp(block.timestamp + WINDOW);
+        vm.prank(referee);
+        vm.expectRevert(PendingWindowEscrow.WindowClosed.selector);
+        we.cancelAndPay(pid2, challenger);
     }
 }
