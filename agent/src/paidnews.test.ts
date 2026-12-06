@@ -16,6 +16,9 @@ describe('paid news', () => {
   it('flattens a json answer into one short line', () => {
     expect(signalText('{"asset":"HBAR","sentiment":{"label":"bullish","score":0.4}}')).toBe('asset=HBAR; sentiment.label=bullish; sentiment.score=0.4');
   });
+  it('leaves out receipts and hashes', () => {
+    expect(signalText('{"receiptId":"abc","stance":"neutral","headlines":[{"headlineHash":"0x1","title":"t"}]}')).toBe('stance=neutral; headlines.0.title=t');
+  });
   it('buys once per interval and logs the purchase', async () => {
     const m = mk(async () => ({ body: '{"s":"bullish"}', tx: '0.0.1@1.2', usd: 0.003 }));
     expect(await m.n.latest()).toBe('s=bullish');

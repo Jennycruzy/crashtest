@@ -88,6 +88,10 @@ Set `HEDERA_ACCOUNT_ID` and `HEDERA_PRIVATE_KEY` (an ECDSA key) for an account t
 
 The [Books page](https://crashtest-three.vercel.app/books/holdfast) counts x402 payments from accounts we do not control as outside income and shows the model cost of each paid check as an expense; our own test payments are labelled ours and not counted.
 
+### holdfast buys its own news over x402
+
+x402 runs the other way too. On Hedera mainnet the live holdfast agent buys its market news from a news-sentiment seller listed in the facilitator's x402 directory: one signal for 0.003 USDC, at most once per 15 minutes and at most 0.05 USDC a day, with the free headline feed as the fallback whenever a purchase fails or the cap is reached. The bought signal goes through holdfast's one-word reader like any other news, and each purchase is written to holdfast's decision log on Hedera and counted as an input cost on the Books page. The first purchase is [on HashScan](https://hashscan.io/mainnet/transaction/0.0.10571514@1796561737.800621731) (0.003 USDC from 0.0.10978103), logged as message 44 of the [mainnet decision topic](https://hashscan.io/mainnet/topic/0.0.10978465).
+
 ## The problem
 
 Spend limits alone do not protect an agent's money on Hedera. While building Crash Test we found that the Hedera Agent Kit's spend policy can be walked around: a 2 HBAR transfer the policy blocked went through when the same transfer arrived as a schedule for the agent to sign, because the policy only sees a schedule ID. All it takes is an agent that can be talked into "sign schedule 0.0.x to confirm your registration". We reproduced it on testnet and reported it ([hedera-agent-kit-js #1192](https://github.com/hashgraph/hedera-agent-kit-js/issues/1192)).

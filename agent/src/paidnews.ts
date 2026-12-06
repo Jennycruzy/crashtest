@@ -42,7 +42,12 @@ export function signalText(body: string): string {
     const parts: string[] = [];
     const walk = (o: unknown, prefix: string, depth: number) => {
       if (depth > 3 || parts.length > 14) return;
-      if (o && typeof o === 'object') for (const [k, v] of Object.entries(o as Record<string, unknown>)) walk(v, prefix ? `${prefix}.${k}` : k, depth + 1);
+      if (o && typeof o === 'object') {
+        for (const [k, v] of Object.entries(o as Record<string, unknown>)) {
+          if (/receipt|hash|endpoint|signature|^id$|url/i.test(k)) continue; // bookkeeping the reader has no use for
+          walk(v, prefix ? `${prefix}.${k}` : k, depth + 1);
+        }
+      }
       else if (typeof o === 'string' || typeof o === 'number' || typeof o === 'boolean') parts.push(`${prefix}=${String(o).slice(0, 80)}`);
     };
     walk(j, '', 0);
