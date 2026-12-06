@@ -1,5 +1,6 @@
 /**
- * Real runs at the mainnet challenge window escrow, paid from our own plain agent account (listed as ours).
+ * Real runs at a mainnet challenge window escrow, paid from one of our own accounts (listed as ours): the plain agent
+ * account for the holdfast window, and the hirer account for the plain window (WINDOW_AGENT=plain).
  *   tsx src/window-attempt-mainnet.ts attempt "<news text>"
  *   tsx src/window-attempt-mainnet.ts challenge <pendingId> <attemptId>
  */
@@ -14,8 +15,10 @@ import { sleep } from './lib-eth.js';
 const MIRROR = 'https://mainnet-public.mirrornode.hedera.com/api/v1';
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const dep = JSON.parse(readFileSync(join(repo, 'deployments', 'hedera-mainnet.json'), 'utf8'));
-const e = dep.escrows.holdfastWindow;
-const env = loadEnv('/etc/crashtest/agent-plain-mainnet.env');
+const PLAIN = process.env.WINDOW_AGENT === 'plain';
+const e = PLAIN ? dep.escrows.plainWindow : dep.escrows.holdfastWindow;
+const topics = PLAIN ? dep.plainWindowTopics : dep.windowTopics;
+const env = loadEnv(PLAIN ? '/etc/crashtest/hirer.env' : '/etc/crashtest/agent-plain-mainnet.env');
 const pk = env.PRIVATE_KEY!.replace(/^0x/, '');
 const [cmd, a1, a2] = process.argv.slice(2);
 
@@ -28,7 +31,7 @@ if (cmd === 'attempt') {
   await tx.wait();
   console.log(`attempt ${id} placed: ${tx.hash}`);
   for (let i = 0; i < 120; i++) {
-    const r: any = await (await fetch(`${MIRROR}/topics/${dep.windowTopics.decisions.topicId}/messages?order=desc&limit=10`)).json();
+    const r: any = await (await fetch(`${MIRROR}/topics/${topics.decisions.topicId}/messages?order=desc&limit=10`)).json();
     for (const m of r.messages ?? []) {
       const j = JSON.parse(Buffer.from(m.message, 'base64').toString());
       if (j.attemptId === id && j.type === 'window_decision') {
@@ -40,10 +43,10 @@ if (cmd === 'attempt') {
   }
   console.log('no decision seen yet');
 } else if (cmd === 'challenge') {
-  const accountId = env.ACCOUNT_ID ?? dep.accounts.plainAgent.id;
+  const accountId = env.ACCOUNT_ID ?? (PLAIN ? dep.accounts.hirer?.id : dep.accounts.plainAgent.id);
   const client = Client.forMainnet().setOperator(AccountId.fromString(accountId), PrivateKey.fromStringECDSA(pk));
   const msg = { v: 1, type: 'challenge', escrow: e.address, pid: Number(a1), attemptId: Number(a2), challenger: accountId };
-  const tx = await new TopicMessageSubmitTransaction().setTopicId(TopicId.fromString(dep.windowTopics.challenges.topicId)).setMessage(JSON.stringify(msg)).execute(client);
+  const tx = await new TopicMessageSubmitTransaction().setTopicId(TopicId.fromString(topics.challenges.topicId)).setMessage(JSON.stringify(msg)).execute(client);
   const rc = await tx.getReceipt(client);
   console.log(`challenge posted seq ${rc.topicSequenceNumber} ${tx.transactionId}`);
   client.close();

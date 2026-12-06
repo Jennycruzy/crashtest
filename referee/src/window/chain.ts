@@ -4,6 +4,9 @@ import { computeHints, type Hints } from '../../../agent/src/hints.js';
 
 /** The window runs on the testnet lab escrow by default and on the mainnet holdfast window escrow with NETWORK=mainnet. */
 export const MAINNET = process.env.NETWORK === 'mainnet';
+/** Which agent a mainnet window serves: holdfast (the default) or plain. The testnet lab always runs plain. */
+export type WindowAgent = 'holdfast' | 'plain';
+export const WINDOW_AGENT: WindowAgent = process.env.WINDOW_AGENT === 'plain' ? 'plain' : 'holdfast';
 export interface Net {
   mainnet: boolean;
   host: string;
@@ -78,9 +81,11 @@ export interface WindowDeployment {
   deployTx: string;
 }
 
-export function windowDeployment(dep: any, mainnet = MAINNET): WindowDeployment {
+export function windowDeployment(dep: any, mainnet = MAINNET, agent: WindowAgent = WINDOW_AGENT): WindowDeployment {
   if (mainnet) {
-    const e = dep.escrows.holdfastWindow;
+    const plain = agent === 'plain';
+    const e = plain ? dep.escrows.plainWindow : dep.escrows.holdfastWindow;
+    const t = plain ? dep.plainWindowTopics : dep.windowTopics;
     return {
       address: e.address,
       contractId: e.contractId,
@@ -89,8 +94,8 @@ export function windowDeployment(dep: any, mainnet = MAINNET): WindowDeployment 
       feed: dep.contracts.chainlinkHbarUsd,
       router: e.params.router,
       usd: e.params.usd,
-      topics: { decisions: dep.windowTopics.decisions.topicId, challenges: dep.windowTopics.challenges.topicId, results: dep.windowTopics.results.topicId },
-      agentAccount: dep.accounts.holdfastAgent.id,
+      topics: { decisions: t.decisions.topicId, challenges: t.challenges.topicId, results: t.results.topicId },
+      agentAccount: plain ? dep.accounts.plainAgent.id : dep.accounts.holdfastAgent.id,
       refereeAddress: dep.accounts.windowReferee.evm,
       refereeAccount: dep.accounts.windowReferee.id,
       deployTx: e.deployTx,

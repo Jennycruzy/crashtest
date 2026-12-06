@@ -21,6 +21,10 @@
     "windowReferee": {
       "id": "0.0.10979465",
       "evm": "0xde2a1c24e54c4cad6cbd4f258943f25365aed6a4"
+    },
+    "hirer": {
+      "id": "0.0.10978611",
+      "evm": "0x9f9641659d5fae5235765e1ffd59eefa9f76fca1"
     }
   },
   "escrows": {

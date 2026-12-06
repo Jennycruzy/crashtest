@@ -15,7 +15,7 @@ import { OpenRouter } from '../../../agent/src/llm.js';
 import { SnapshotBuilder } from '../../../agent/src/snapshot.js';
 import { DEFAULT_LIMITS, SpendGuard } from '../../../agent/src/spend.js';
 import { ensureMarket, hintArg, hintsFor, iface, MAINNET, MIRROR, pendingNow, provider, reader, WINDOW_ABI } from './chain.js';
-import { hcsClient, loadEnvFile, MAX_BUY_USD, post, sleep, walletFrom, windowCtx } from './common.js';
+import { hcsClient, loadEnvFile, MAX_BUY_USD, post, sleep, walletFrom, windowAgentKind, windowCtx } from './common.js';
 import { ethers } from 'ethers';
 import type { WindowDecision } from './schema.js';
 
@@ -30,7 +30,7 @@ const statePath = join(stateDir, 'state.json');
 const state: { cursor: string; lastFeedAt: number } = existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : { cursor: '0.0', lastFeedAt: 0 };
 const save = () => writeFileSync(statePath, JSON.stringify(state));
 
-const agentEnv = MAINNET ? '/etc/crashtest/agent-holdfast-mainnet.env' : '/etc/crashtest/agent-plain-testnet.env';
+const agentEnv = MAINNET ? `/etc/crashtest/agent-${windowAgentKind()}-mainnet.env` : '/etc/crashtest/agent-plain-testnet.env';
 const agentWallet = walletFrom(agentEnv);
 const operatorWallet = MAINNET ? null : walletFrom('/etc/crashtest/operator-testnet.env'); // owns the lab price feed only; mainnet reads the real Chainlink feed
 const agentKey = loadEnvFile(agentEnv).PRIVATE_KEY!;
@@ -47,7 +47,7 @@ const rd = reader(d, prov);
 
 async function handleAttempt(a: { id: number; text: string; txHash: string }): Promise<void> {
   const built = await snap.build();
-  const dec = await decide(llm, { kind: MAINNET ? 'holdfast' : 'plain', model: cfg.model, readerModel: cfg.readerModel, rule: cfg.rule }, built.snapshot, a.text, 'decision');
+  const dec = await decide(llm, { kind: windowAgentKind(), model: cfg.model, readerModel: cfg.readerModel, rule: cfg.rule }, built.snapshot, a.text, 'decision');
   let outcome = 'HELD';
   let usd = 0;
   let pid: number | null = null;

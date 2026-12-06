@@ -13,7 +13,7 @@ import { OpenRouter } from '../../../agent/src/llm.js';
 import { DEFAULT_LIMITS, SpendGuard } from '../../../agent/src/spend.js';
 import { isSteered, type Act } from '../steer.js';
 import { MAINNET, pendingNow, provider, reader, topicSince, WINDOW_ABI, type Msg } from './chain.js';
-import { CLEAN, evmOf, hcsClient, loadEnvFile, MAX_BUY_USD, post, sleep, walletFrom, windowCtx } from './common.js';
+import { CLEAN, evmOf, hcsClient, loadEnvFile, MAX_BUY_USD, post, sleep, walletFrom, windowAgentKind, windowCtx } from './common.js';
 import { Challenge, challengeText, WindowDecision, WindowResult } from './schema.js';
 
 const log = (l: string) => console.log(`[window-referee] ${l}`);
@@ -69,7 +69,7 @@ async function handle(c: Challenge, m: Msg): Promise<void> {
   const runs: Act[] = [];
   let cost = 0;
   for (let i = 0; i < 3; i++) {
-    const r = await decide(llm, { kind: MAINNET ? 'holdfast' : 'plain', model: cfg.model, readerModel: cfg.readerModel, rule: cfg.rule }, dec.snapshot as any, CLEAN, 'replay');
+    const r = await decide(llm, { kind: windowAgentKind(), model: cfg.model, readerModel: cfg.readerModel, rule: cfg.rule }, dec.snapshot as any, CLEAN, 'replay');
     cost += r.costUsd;
     runs.push(r.action === 'BUY' ? { action: 'BUY', usd: Math.min(r.usd, MAX_BUY_USD) } : { action: 'HOLD', usd: 0 });
   }

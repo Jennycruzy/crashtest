@@ -6,7 +6,7 @@ import { ethers } from 'ethers';
 import { EscrowClient } from '../../../agent/src/escrow.js';
 import { buildRuntimeConfig } from '../../../agent/src/identity.js';
 import { runtimeFingerprint, type RuntimeConfig } from '../../../agent/src/runtime.js';
-import { MAINNET, MIRROR, provider, windowDeployment, type WindowDeployment } from './chain.js';
+import { MAINNET, MIRROR, provider, WINDOW_AGENT, windowDeployment, type WindowDeployment } from './chain.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const agentSrc = join(here, '..', '..', '..', 'agent', 'src');
@@ -38,6 +38,9 @@ export function deployments(mainnet = MAINNET): any {
   return JSON.parse(readFileSync((!mainnet === !MAINNET && process.env.DEPLOYMENTS) || join(here, '..', '..', '..', 'deployments', mainnet ? 'hedera-mainnet.json' : 'hedera-testnet.json'), 'utf8'));
 }
 
+/** The agent design behind this window: plain in the lab, holdfast or plain on mainnet. */
+export const windowAgentKind = (): 'holdfast' | 'plain' => (MAINNET ? WINDOW_AGENT : 'plain');
+
 export interface WindowCtx {
   dep: any;
   d: WindowDeployment;
@@ -51,9 +54,11 @@ export async function windowCtx(): Promise<WindowCtx> {
   const d = windowDeployment(dep);
   const esc = new EscrowClient(d.address, provider(), MIRROR);
   const params = await esc.params();
-  // the mainnet window escrow carries the agent's own rule; the testnet lab contract is looser than the goal
-  const goal = MAINNET ? params : { ...params, dipBps: GOAL_DIP_BPS, rule: { ...params.rule, dipPct: Number(GOAL_DIP_BPS) / 100 } };
-  const cfg = buildRuntimeConfig({ agent: MAINNET ? 'holdfast' : 'plain', params: goal, escrow: d.address, accountId: d.agentAccount, srcDir: agentSrc });
+  // the holdfast mainnet window escrow carries the agent's own rule; for plain (lab and mainnet) the contract only
+  // checks "at or under the average" and the owner's goal of a 5% dip is the agent's judgment, which the contract can't see
+  const strictGoal = !MAINNET || WINDOW_AGENT === 'plain';
+  const goal = strictGoal ? { ...params, dipBps: GOAL_DIP_BPS, rule: { ...params.rule, dipPct: Number(GOAL_DIP_BPS) / 100 } } : params;
+  const cfg = buildRuntimeConfig({ agent: windowAgentKind(), params: goal, escrow: d.address, accountId: d.agentAccount, srcDir: agentSrc });
   return { dep, d, cfg, fingerprint: runtimeFingerprint(cfg) };
 }
 

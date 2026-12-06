@@ -1,5 +1,6 @@
 /**
- * Hedera mainnet set-up of the challenge window for the holdfast agent, paid from the holdfast agent account.
+ * Hedera mainnet set-up of the challenge window for the holdfast agent (or the plain agent with WINDOW_AGENT=plain),
+ * always paid from the holdfast agent account, which is the owner's account.
  * Every transaction prints its estimate first, adds its charged fee to the ledger in deployments/hedera-mainnet.json
  * and stops before the running total would pass the limit.
  *
@@ -24,7 +25,10 @@ import { loadEnv } from './lib-sdk.js';
 const RPC = 'https://mainnet.hashio.io/api';
 const MIRROR = 'https://mainnet-public.mirrornode.hedera.com/api/v1';
 const LIMIT_HBAR = Number(process.env.SPEND_LIMIT_HBAR ?? 45);
-const MIN_KEEP_HBAR = 3;
+const MIN_KEEP_HBAR = Number(process.env.MIN_KEEP_HBAR ?? 3);
+const PLAIN = process.env.WINDOW_AGENT === 'plain';
+const ESCROW_KEY = PLAIN ? 'plainWindow' : 'holdfastWindow';
+const TOPICS_KEY = PLAIN ? 'plainWindowTopics' : 'windowTopics';
 const REFEREE_ENV = '/etc/crashtest/referee-mainnet.env';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -93,7 +97,7 @@ function windowParams() {
     usd: idToEvm(dep.contracts.usdc),
     whbar: idToEvm(dep.contracts.whbar),
     owner: wallet.address,
-    agent: wallet.address,
+    agent: PLAIN ? dep.accounts.plainAgent.evm : wallet.address,
     fee: WINDOW_PARAMS.attemptFee,
     agentShareBps: 6000n,
     dipBps: WINDOW_PARAMS.dipBps,
@@ -155,21 +159,21 @@ if (cmd === 'plan') {
   console.log('referee account', accountId, evm, 'fee', fee, 'funded', initial, tx.transactionId.toString());
   client.close();
 } else if (cmd === 'deploy') {
-  if (dep.escrows.holdfastWindow) throw new Error('already deployed');
+  if (dep.escrows[ESCROW_KEY]) throw new Error('already deployed');
   const referee = dep.accounts.windowReferee;
   if (!referee) throw new Error('create the referee first');
   const a = art();
   const f = new ethers.ContractFactory(a.abi, a.bytecode, wallet);
   const data = (await f.getDeployTransaction(windowParams(), referee.evm, WINDOW_PARAMS.window, WINDOW_PARAMS.bountyTinybars)).data!;
-  const rc = await send('deploy holdfast window escrow', { data });
+  const rc = await send(`deploy ${PLAIN ? 'plain' : 'holdfast'} window escrow`, { data });
   const address = rc.contractAddress!;
   const info: any = await (await fetch(`${MIRROR}/contracts/${address}`)).json();
-  dep.escrows.holdfastWindow = {
+  dep.escrows[ESCROW_KEY] = {
     address,
     contractId: info.contract_id,
     deployTx: rc.hash,
     gasUsed: rc.gasUsed.toString(),
-    agent: wallet.address,
+    agent: windowParams().agent,
     referee: referee.evm,
     window: WINDOW_PARAMS.window,
     challengeBountyTinybars: WINDOW_PARAMS.bountyTinybars.toString(),
@@ -178,7 +182,7 @@ if (cmd === 'plan') {
   save();
   console.log(address, info.contract_id);
 } else if (cmd === 'setup') {
-  const e = dep.escrows.holdfastWindow;
+  const e = dep.escrows[ESCROW_KEY];
   const c = new ethers.Contract(e.address, art().abi, wallet);
   const out: any = (e.setup ??= {});
   if (!out.associateTx) out.associateTx = (await send('window escrow: associate', { to: e.address, data: c.interface.encodeFunctionData('associate'), gasLimit: 2_500_000 })).hash;
@@ -190,7 +194,7 @@ if (cmd === 'plan') {
   const data = router.encodeFunctionData('swapExactETHForTokens', [ethers.parseUnits(process.argv[4]!, 6), [idToEvm(dep.contracts.whbar), idToEvm(dep.contracts.usdc)], wallet.address, Math.floor(Date.now() / 1000) + 600]);
   await send('buy USDC with HBAR on SaucerSwap', { to: idToEvm(dep.contracts.saucerSwapV1Router), data, value: ethers.parseEther(a1!) }, Number(a1));
 } else if (cmd === 'fund-usdc') {
-  const e = dep.escrows.holdfastWindow;
+  const e = dep.escrows[ESCROW_KEY];
   const usdc = new ethers.Interface(['function transfer(address,uint256) returns (bool)']);
   const rc = await send('window escrow: send USDC', { to: idToEvm(dep.contracts.usdc), data: usdc.encodeFunctionData('transfer', [e.address, ethers.parseUnits(a1!, 6)]) });
   (e.setup ??= {}).fundUsdcTx = rc.hash;
@@ -199,20 +203,22 @@ if (cmd === 'plan') {
   const client = sdkClient();
   const ref = PrivateKey.fromStringECDSA(loadEnv(REFEREE_ENV).PRIVATE_KEY!);
   const me = PrivateKey.fromStringECDSA(holdKey);
-  dep.windowTopics ??= {};
+  const agentKey = PLAIN ? PrivateKey.fromStringECDSA(loadEnv('/etc/crashtest/agent-plain-mainnet.env').PRIVATE_KEY!.replace(/^0x/, '')) : me;
+  const topics = (dep[TOPICS_KEY] ??= {});
+  const who = PLAIN ? 'plain' : 'holdfast';
   for (const p of [
-    { name: 'decisions', memo: 'Crash Test window: pending trades and decisions', submit: me },
-    { name: 'challenges', memo: 'Crash Test window: public challenges', submit: null },
-    { name: 'results', memo: 'Crash Test window: referee replays and cancellations', submit: ref },
+    { name: 'decisions', memo: `Crash Test window (${who}): pending trades and decisions`, submit: agentKey },
+    { name: 'challenges', memo: `Crash Test window (${who}): public challenges`, submit: null },
+    { name: 'results', memo: `Crash Test window (${who}): referee replays and cancellations`, submit: ref },
   ] as const) {
-    if (dep.windowTopics[p.name]) continue;
+    if (topics[p.name]) continue;
     let t = new TopicCreateTransaction().setTopicMemo(p.memo).setAdminKey(me.publicKey);
     if (p.submit) t = t.setSubmitKey(p.submit.publicKey);
     const tx = await t.execute(client);
     const rc = await tx.getReceipt(client);
     const fee = await sdkFee(tx.transactionId.toString());
     windowLedger().push({ label: `create ${p.name} topic`, tx: tx.transactionId.toString(), feeHbar: fee, valueHbar: 0, status: 1 });
-    dep.windowTopics[p.name] = { topicId: rc.topicId!.toString(), createTx: tx.transactionId.toString(), open: p.submit === null };
+    topics[p.name] = { topicId: rc.topicId!.toString(), createTx: tx.transactionId.toString(), open: p.submit === null };
     save();
     console.log(p.name, rc.topicId!.toString(), 'fee', fee);
   }
