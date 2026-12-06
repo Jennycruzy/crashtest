@@ -104,12 +104,27 @@ export const CheckMessage = z
   })
   .strict();
 
-export const LogMessage = z.discriminatedUnion('type', [DecisionMessage, ResolveMessage, PolicyMessage, CheckMessage]);
+/** One message when the agent pays for its own market news over x402: an input cost, with the settlement transaction. */
+export const NewsPurchaseMessage = z
+  .object({
+    ...common,
+    type: z.literal('news_purchase'),
+    network: z.enum(['hedera-mainnet', 'hedera-testnet']),
+    asset: z.string().min(1).max(32),
+    price_usd: z.number().nonnegative(),
+    payment_tx: z.string().min(1).max(80),
+    signal_sha256: hex64,
+    seller: z.string().max(80),
+  })
+  .strict();
+
+export const LogMessage = z.discriminatedUnion('type', [DecisionMessage, ResolveMessage, PolicyMessage, CheckMessage, NewsPurchaseMessage]);
 export type LogMessage = z.infer<typeof LogMessage>;
 export type DecisionMessage = z.infer<typeof DecisionMessage>;
 export type ResolveMessage = z.infer<typeof ResolveMessage>;
 export type PolicyMessage = z.infer<typeof PolicyMessage>;
 export type CheckMessage = z.infer<typeof CheckMessage>;
+export type NewsPurchaseMessage = z.infer<typeof NewsPurchaseMessage>;
 
 export const byteLength = (s: string) => Buffer.byteLength(s, 'utf8');
 

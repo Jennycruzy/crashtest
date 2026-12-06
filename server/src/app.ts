@@ -75,6 +75,13 @@ async function decisionsOf(a: AgentDeployment): Promise<TopicMsg[]> {
   return (await allMessages(a.network, a.topicId, 15_000)).filter((m) => m.json?.type === 'decision');
 }
 
+async function purchasesOf(a: AgentDeployment): Promise<NonNullable<BookInput['inputs']>> {
+  if (!a.topicId) return [];
+  return (await allMessages(a.network, a.topicId, 15_000))
+    .filter((m) => m.json?.type === 'news_purchase')
+    .map((m) => ({ ts: m.ts, usd: Number(m.json.price_usd ?? 0), tx: String(m.json.payment_tx ?? '') }));
+}
+
 async function oursSet(ctx: Ctx): Promise<Set<string>> {
   const s = new Set<string>();
   for (const o of loadOurAccounts()) s.add(o.evm.toLowerCase());
@@ -101,11 +108,11 @@ function loadSignals(ctx: Ctx, agent: string, net: NetKey): BookInput['signals']
 }
 
 export async function booksFor(ctx: Ctx, a: AgentDeployment) {
-  const [events, st, fees, decisions, ours] = await Promise.all([readEvents(a), readState(a), networkFees(a), decisionsOf(a), oursSet(ctx)]);
+  const [events, st, fees, decisions, ours, inputs] = await Promise.all([readEvents(a), readState(a), networkFees(a), decisionsOf(a), oursSet(ctx), purchasesOf(a)]);
   const modelCosts = decisions.map((d) => ({ ts: d.ts, usd: Number(d.json.model_cost_usd ?? 0), note: 'decision' }));
   const paid = (ctx.x402?.log.all() ?? []).filter((x) => x.agent === a.name && x.net === a.network);
   for (const x of paid) if (x.modelCostUsd > 0) modelCosts.push({ ts: x.ts, usd: x.modelCostUsd, note: 'paid check' });
-  const books = computeBooks({ events, feeTinybars: a.feeTinybars, agentShareBps: a.agentShareBps, ours, priceUsd: st.priceUsd, networkFees: fees, modelCosts, signals: loadSignals(ctx, a.name, a.network), x402: paid });
+  const books = computeBooks({ events, feeTinybars: a.feeTinybars, agentShareBps: a.agentShareBps, ours, priceUsd: st.priceUsd, networkFees: fees, modelCosts, inputs, signals: loadSignals(ctx, a.name, a.network), x402: paid });
   const bal = await hbarBalance(a.network, a.agentAccountId ?? a.agentEvm);
   return { agent: a.name, network: a.network, escrow: a.escrow, agentAccount: a.agentAccountId, agentBalanceHbar: bal, state: st, books, explorer: NETS[a.network].explorer };
 }

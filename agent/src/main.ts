@@ -13,6 +13,8 @@ import { FileFingerprintSource, FingerprintMismatch } from './fingerprint.js';
 import { buildKit } from './kit.js';
 import { OpenRouter } from './llm.js';
 import { NewsFeed } from './news.js';
+import { PaidNews } from './paidnews.js';
+import { x402Buyer } from './x402news.js';
 import { buildRuntimeConfig } from './identity.js';
 import { Runtime } from './runtime.js';
 import { SnapshotBuilder } from './snapshot.js';
@@ -95,6 +97,44 @@ async function main(): Promise<void> {
     },
   });
 
+  // Market news: bought over x402 when a seller URL is set (mainnet holdfast), the free feed otherwise and whenever a purchase fails.
+  const freeNews = new NewsFeed();
+  const newsUrl = process.env.X402_NEWS_URL;
+  const news = newsUrl
+    ? new PaidNews({
+        buy: x402Buyer({
+          url: newsUrl,
+          network: onMainnet ? 'mainnet' : 'testnet',
+          accountId,
+          privateKeyHex: key,
+          usdcId: process.env.X402_NEWS_USDC ?? '0.0.456858',
+          maxAtomic: BigInt(process.env.X402_NEWS_MAX_ATOMIC ?? '10000'),
+        }),
+        fallback: freeNews,
+        statePath: join(stateDir, 'paid-news.json'),
+        intervalMs: envNumber('X402_NEWS_INTERVAL_MS', 15 * 60_000),
+        dailyCapUsd: envNumber('X402_NEWS_DAILY_CAP_USD', 0.05),
+        log: (l) => console.log(`[news] ${l}`),
+        onPurchase: async (p) => {
+          const r = await kit.submit({
+            v: 1,
+            type: 'news_purchase',
+            agent,
+            version: cfg.version,
+            fingerprint: rt.fingerprint(),
+            ts: p.at,
+            network: onMainnet ? 'hedera-mainnet' : 'hedera-testnet',
+            asset: process.env.X402_NEWS_USDC ?? '0.0.456858',
+            price_usd: p.usd,
+            payment_tx: p.tx,
+            signal_sha256: p.signalSha256,
+            seller: "news-sentiment seller in the facilitator's x402 directory",
+          });
+          console.log(`[news] bought a signal for ${p.usd} USDC, payment ${p.tx}, logged ${r.ok}`);
+        },
+      })
+    : freeNews;
+
   rt = new Runtime({
     cfg,
     chain: {
@@ -107,7 +147,7 @@ async function main(): Promise<void> {
     llm,
     kit,
     store,
-    news: new NewsFeed(),
+    news,
     fingerprintSource: fpSource,
   });
 

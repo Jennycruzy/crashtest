@@ -30,6 +30,7 @@ describe('books', () => {
     const b = computeBooks(base);
     expect(b.networkFeesHbar).toBeCloseTo(0.2, 8);
     expect(b.modelCostHbar).toBeCloseTo(0.01, 8);
+    expect(b.inputPurchases).toBe(0);
     expect(b.marginHbar).toBeCloseTo(0.06 - 0.2 - 0.01, 8);
   });
   it('trading is separate and uses executed fills only', () => {
@@ -39,6 +40,15 @@ describe('books', () => {
     expect(b.trading.hbarBought).toBeCloseTo(2, 8);
     expect(b.trading.avgCostUsd).toBeCloseTo(0.05, 8);
     expect(b.trading.unrealisedUsd).toBeCloseTo(0, 8);
+  });
+  it('news the agent buys is a cost of running', () => {
+    const a = computeBooks({ ...base, networkFees: [], modelCosts: [] });
+    const b = computeBooks({ ...base, networkFees: [], modelCosts: [], inputs: [{ ts: '9.0', usd: 0.005, tx: '0.0.1@1.2' }, { ts: '9.1', usd: 0.005, tx: '0.0.1@1.3' }] });
+    expect(b.inputPurchases).toBe(2);
+    expect(b.inputCostUsd).toBeCloseTo(0.01, 8);
+    expect(b.inputCostHbar).toBeCloseTo(0.2, 8);
+    expect(b.marginHbar! - a.marginHbar!).toBeCloseTo(-0.2, 8);
+    expect(b.lines.filter((l) => l.kind === 'input_cost').length).toBe(2);
   });
   it('signal sales from our own accounts are not counted', () => {
     const b = computeBooks({ ...base, signals: [{ ts: '9.5', hbar: 0.05, from: OURS, txId: 't1' }, { ts: '9.6', hbar: 0.05, from: OUT, txId: 't2' }] });

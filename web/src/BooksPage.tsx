@@ -13,7 +13,7 @@ export function BooksPage({ name }: { name: string }) {
   if (!b) return <div className="wrap"><p className="muted">Reading the ledger from the chain...</p></div>;
   const k = b.books;
   const explorer = b.explorer;
-  const costsHbar = k.networkFeesHbar + (k.modelCostHbar ?? 0);
+  const costsHbar = k.networkFeesHbar + (k.modelCostHbar ?? 0) + (k.inputCostHbar ?? 0);
   return (
     <div className="wrap">
       <section>
@@ -50,7 +50,7 @@ export function BooksPage({ name }: { name: string }) {
         <div className="card" style={{ marginTop: 12 }}>
           <dl className="kv">
             <dt>Income</dt><dd>60% of the fee of every held attempt goes to the agent's earnings, the other 40% to the bounty pot. A paid signal is the second income line. The third is x402: any developer or agent can pay holdfast 0.2 HBAR for a manipulation check or 0.05 HBAR for the signed rating, and only payers we do not control count as income.</dd>
-            <dt>Costs</dt><dd>Hedera transaction fees paid by the agent's own account ({k.networkFeesHbar.toFixed(4)} HBAR) and model calls ({usd(k.modelCostUsd, 5)}), which include the model call behind every paid check.</dd>
+            <dt>Costs</dt><dd>Hedera transaction fees paid by the agent's own account ({k.networkFeesHbar.toFixed(4)} HBAR) and model calls ({usd(k.modelCostUsd, 5)}), which include the model call behind every paid check{k.inputPurchases > 0 ? <>, and market news the agent bought for itself over x402 ({k.inputPurchases} purchases, {usd(k.inputCostUsd, 4)}, each logged to its decision record)</> : null}.</dd>
             <dt>Agent account</dt><dd>{b.agentAccount ? <a href={`${explorer}/account/${b.agentAccount}`} target="_blank" rel="noreferrer">{b.agentAccount}</a> : 'n/a'} holds {b.agentBalanceHbar === null ? 'n/a' : `${b.agentBalanceHbar.toFixed(2)} HBAR`}</dd>
             <dt>Escrow</dt><dd><a href={`${explorer}/contract/${b.escrow}`} target="_blank" rel="noreferrer">{b.escrow}</a></dd>
           </dl>

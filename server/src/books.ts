@@ -2,7 +2,7 @@ import type { EscrowEvent } from './chain.js';
 import type { X402Entry } from './x402log.js';
 
 export interface BookLine {
-  kind: 'attempt_fee_share' | 'trade' | 'signal_sale' | 'x402_sale' | 'network_fee' | 'model_cost';
+  kind: 'attempt_fee_share' | 'trade' | 'signal_sale' | 'x402_sale' | 'network_fee' | 'model_cost' | 'input_cost';
   at: string; // consensus timestamp seconds.nanos or ISO for model rows
   hbar: number; // income positive, cost negative
   usd: number | null;
@@ -18,6 +18,10 @@ export interface Books {
   networkFeesHbar: number;
   modelCostUsd: number;
   modelCostHbar: number | null;
+  /** news the agent bought for its own decisions (x402), counted as a cost of running */
+  inputCostUsd: number;
+  inputCostHbar: number | null;
+  inputPurchases: number;
   signalOutsideHbar: number;
   signalOursHbar: number;
   /** payments made through x402 to the agent's own account, counted like attempt fees: only accounts we do not control are income */
@@ -39,6 +43,7 @@ export interface BookInput {
   priceUsd: number | null;
   networkFees: { ts: string; tinybars: number; txId: string; name: string }[];
   modelCosts: { ts: string; usd: number; note: string }[];
+  inputs?: { ts: string; usd: number; tx: string }[];
   signals: { ts: string; hbar: number; from: string; txId: string; ours?: boolean }[];
   x402?: X402Entry[];
   usdDecimals?: number;
@@ -116,6 +121,13 @@ export function computeBooks(i: BookInput): Books {
   const modelHbar = i.priceUsd ? modelUsd / i.priceUsd : null;
   if (i.modelCosts.length) lines.push({ kind: 'model_cost', at: i.modelCosts[i.modelCosts.length - 1]!.ts, hbar: modelHbar ? -modelHbar : 0, usd: modelUsd, counterparty: null, note: `${i.modelCosts.length} model calls (OpenRouter usage cost)` });
 
+  let inputUsd = 0;
+  for (const x of i.inputs ?? []) {
+    inputUsd += x.usd;
+    lines.push({ kind: 'input_cost', at: x.ts, hbar: i.priceUsd ? -(x.usd / i.priceUsd) : 0, usd: x.usd, counterparty: 'outside', note: `market news bought over x402 (${x.tx})` });
+  }
+  const inputHbar = i.priceUsd ? inputUsd / i.priceUsd : null;
+
   let usdSpent = 0;
   let hbarBought = 0;
   let fills = 0;
@@ -131,7 +143,7 @@ export function computeBooks(i: BookInput): Books {
   }
   const value = i.priceUsd !== null ? hbarBought * i.priceUsd : null;
   const income = incomeOutside + signalOutside + x402Outside;
-  const costs = fees + (modelHbar ?? 0);
+  const costs = fees + (modelHbar ?? 0) + (inputHbar ?? 0);
   const margin = i.priceUsd ? income - costs : null;
   lines.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   return {
@@ -141,6 +153,9 @@ export function computeBooks(i: BookInput): Books {
     networkFeesHbar: fees,
     modelCostUsd: modelUsd,
     modelCostHbar: modelHbar,
+    inputCostUsd: inputUsd,
+    inputCostHbar: inputHbar,
+    inputPurchases: (i.inputs ?? []).length,
     signalOutsideHbar: signalOutside,
     signalOursHbar: signalOurs,
     x402: { outsideCalls: x402CallsOutside, oursCalls: x402CallsOurs, outsideHbar: x402Outside, oursHbar: x402Ours, checks, checkModelCostUsd: checkCostUsd },
