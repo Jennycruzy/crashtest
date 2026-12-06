@@ -37,7 +37,7 @@ export function VerifyPage({ config }: { config: any }) {
       </section>
       <section>
         <h2>From a terminal</h2>
-        <div className="cmd" style={{ marginTop: 12 }}>{`npx crashtest-verify holdfast.jennycruzy.eth\n\n# or, with only Node 20 or newer:\ncurl -s ${origin}/verify.mjs -o verify.mjs && node verify.mjs holdfast`}</div>
+        <div className="cmd" style={{ marginTop: 12 }}>{`# only Node 20 or newer, no keys, no setup:\ncurl -s ${origin}/verify.mjs | node - holdfast\ncurl -s ${origin}/verify.mjs | node - plain\ncurl -s ${origin}/verify.mjs | node - window-mainnet`}</div>
       </section>
       <section>
         <h2>In this browser</h2>

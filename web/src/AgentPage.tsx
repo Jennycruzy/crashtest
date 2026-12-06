@@ -82,7 +82,7 @@ export function AgentPage({ name }: { name: string }) {
             </dl>
             <h3 style={{ margin: '24px 0 8px' }}>Rating history</h3>
             <Spark points={a.ratingHistory} />
-            <p className="small muted">Run <code>npx crashtest-verify {a.name}.jennycruzy.eth</code> to recompute this rating from public data.</p>
+            <p className="small muted">Run <code>curl -s https://crashtest-three.vercel.app/verify.mjs | node - {a.name}</code> to recompute this rating from public data.</p>
           </div>
         ) : (
           <>

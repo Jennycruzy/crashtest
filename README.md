@@ -225,8 +225,9 @@ The same file is built from [`cli/`](cli). Add `plain` instead of `holdfast` for
 ## Run it locally
 
 ```sh
+git clone --recurse-submodules https://github.com/Jennycruzy/crashtest && cd crashtest
 pnpm install
-cd contracts && forge test        # 104 contract tests
+cd contracts && forge test        # 134 contract tests
 cd .. && pnpm -r test             # agent, server, referee, cli, evals
 pnpm --filter web build           # the web app
 ```
