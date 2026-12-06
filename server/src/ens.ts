@@ -1,7 +1,7 @@
 import { ensReader } from '../../cli/src/ens.js';
 import { ENS_PARENT } from './config.js';
 
-export const ENS_KEYS = ['description', 'agent-context', 'agent-endpoint[web]', 'agent-endpoint[mcp]', 'crashtest.rule', 'crashtest.fingerprint', 'crashtest.rating', 'crashtest.referee'] as const;
+export const ENS_KEYS = ['description', 'agent-context', 'agent-endpoint[web]', 'agent-endpoint[mcp]', 'crashtest.rule', 'crashtest.fingerprint', 'crashtest.rating', 'crashtest.referee', 'crashtest.window', 'crashtest.challenges'] as const;
 
 export interface EnsRecords {
   name: string;

@@ -8,6 +8,7 @@
  *   tsx src/ens-setup.ts grant        referee may write crashtest.rating; test the other-key revert
  *   tsx src/ens-setup.ts records <plain|holdfast>
  *   tsx src/ens-setup.ts rating <plain|holdfast>   the referee key writes the latest signed rating
+ *   tsx src/ens-setup.ts window [write]   text records for the challenge window on plain: estimate, or write when the admin keeps 0.0005 ETH
  *   tsx src/ens-setup.ts status
  */
 import { execFileSync } from 'node:child_process';
@@ -215,12 +216,37 @@ async function rating(agent: string) {
   console.log('rating record:', value);
 }
 
+async function windowRecords(write: boolean) {
+  const name = `plain.${PARENT}`;
+  const tn = JSON.parse(readFileSync(join(repo, 'deployments', 'hedera-testnet.json'), 'utf8'));
+  const e = tn.escrows.labWindow;
+  const nm = dns(name);
+  const calls = [
+    rIface.encodeFunctionData('setText', [nm, 'crashtest.window', JSON.stringify({ escrow: e.address, chainId: 296, windowSeconds: e.window, dipBps: 100 })]),
+    rIface.encodeFunctionData('setText', [nm, 'crashtest.challenges', tn.windowTopics.challenges.topicId]),
+  ];
+  const data = rIface.encodeFunctionData('multicall', [calls]);
+  const block = await provider.getBlock('latest');
+  const price = block!.baseFeePerGas! + PRIORITY;
+  const est = await provider.estimateGas({ from: admin.address, to: state.resolver, data });
+  const cost = Number(ethers.formatEther(est * price));
+  const bal = Number(ethers.formatEther(await provider.getBalance(admin.address)));
+  console.log(`window records: ${est} gas at ${ethers.formatUnits(price, 'gwei')} gwei = ${cost.toFixed(6)} ETH; admin balance ${bal.toFixed(6)} ETH; left after ${(bal - cost).toFixed(6)} ETH`);
+  if (!write) return;
+  if (bal - cost * 1.25 < 0.0005) {
+    console.log('NOT WRITTEN: the admin would keep less than 0.0005 ETH');
+    return;
+  }
+  await send(admin, `window records ${name}`, state.resolver, data);
+}
+
 const [cmd, arg] = process.argv.slice(2);
 if (cmd === 'register') await register();
 else if (cmd === 'subnames') await subnames();
 else if (cmd === 'grant') await grant();
 else if (cmd === 'records') await records(arg!);
 else if (cmd === 'rating') await rating(arg!);
+else if (cmd === 'window') await windowRecords(arg === 'write');
 else if (cmd === 'status') console.log(JSON.stringify({ spentEth: spentEth(), balanceEth: ethers.formatEther(await provider.getBalance(admin.address)), ...state }, null, 1));
 else throw new Error('usage: ens-setup.ts register|subnames|grant|records <agent>|rating <agent>|status');
 console.log(`total ETH spent: ${spentEth().toFixed(6)}`);

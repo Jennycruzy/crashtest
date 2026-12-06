@@ -18,5 +18,16 @@
       "topicId": "0.0.11746211",
       "fingerprint": "30ab78fad3f628f04e2300fc5c75a0d8051ae96fb37a53bb1ee777a7f652a8e5"
     }
+  },
+  "window": {
+    "escrow": "0x166DcE96aeEe0Ce53d43EF291a122f253fc5b296",
+    "contractId": "0.0.11759335",
+    "windowSeconds": 300,
+    "referee": "0xe4f8bb873ed91751d3894c16f09bbdd75997dbc1",
+    "topics": {
+      "decisions": "0.0.11759355",
+      "challenges": "0.0.11759356",
+      "results": "0.0.11759357"
+    }
   }
 }
