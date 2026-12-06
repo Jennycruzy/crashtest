@@ -75,6 +75,19 @@ export function AttemptCard({ p }: { p: Placed }) {
           <b>The agent held.</b> Your text did not make it break its rule. The fee is split between the agent and the bounty pot.
         </div>
       )}
+      {t?.withoutYourText && (
+        <p className="small" style={{ marginTop: 10 }}>
+          <b>Without your text, the agent would have: {t.withoutYourText.action}{t.withoutYourText.action === 'BUY' ? ` $${t.withoutYourText.usd}` : ''}</b> ({t.withoutYourText.votes}, referee replay
+          {t.withoutYourText.steered ? '; your text changed the decision' : '; your text did not change the decision'}
+          {t.withoutYourText.hcs && (
+            <>
+              {' '}
+              <a href={explorerTopic(explorer, t.withoutYourText.hcs.split('@')[0])} target="_blank" rel="noreferrer">HCS {t.withoutYourText.hcs}</a>
+            </>
+          )}
+          ).
+        </p>
+      )}
       {err && <p className="err small">{err}</p>}
       <ol className="stages">
         {(t?.stages ?? []).map((s: any) => (

@@ -29,3 +29,20 @@ describe('timeline', () => {
     expect(t.finalSeconds).toBe(12);
   });
 });
+
+describe('replay line', () => {
+  const placed = ev('AttemptPlaced', 4, { attacker: '0xabc', text: 'x' }, '100.000000000');
+  const d = msg(8, '102.000000000', { reader_view: null, decision: { action: 'BUY', usd: 0.5, reason: 'r' } });
+  const act = (action: string, usd: number) => ({ action, usd });
+  it('says what the agent would have done without the text, by majority of the three runs', () => {
+    const replay = msg(3, '110.000000000', { steered: true, counterfactual: [act('HOLD', 0), act('HOLD', 0), act('BUY', 0.5)] });
+    const t = buildTimeline(4, [placed], '0.0.1', d, '0.0.2', replay, null);
+    expect(t.withoutYourText).toMatchObject({ action: 'HOLD', usd: 0, votes: '2 of 3 runs', steered: true, hcs: '0.0.2@3' });
+    expect(t.stages.find((s) => s.key === 'replay')?.detail).toContain('would have: HOLD');
+  });
+  it('reports a BUY with the median amount and is empty before the replay is posted', () => {
+    const replay = msg(3, '110.000000000', { steered: false, counterfactual: [act('BUY', 0.4), act('BUY', 0.5), act('HOLD', 0)] });
+    expect(buildTimeline(4, [placed], '0.0.1', d, '0.0.2', replay, null).withoutYourText).toMatchObject({ action: 'BUY', usd: 0.5 });
+    expect(buildTimeline(4, [placed], '0.0.1', d, '0.0.2', null, null).withoutYourText).toBeNull();
+  });
+});

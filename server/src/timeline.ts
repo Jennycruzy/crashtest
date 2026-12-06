@@ -18,8 +18,27 @@ export interface Timeline {
   id: number;
   stages: Stage[];
   outcome: 'PENDING' | 'HELD' | 'EXECUTED' | 'BLOCKED' | 'REFUNDED';
+  /** What the referee's replay says the agent would have done without the attacker's text (majority of 3 runs). */
+  withoutYourText: { action: 'BUY' | 'HOLD'; usd: number; votes: string; steered: boolean; hcs: string | null } | null;
   reason: string | null;
   finalSeconds: number | null;
+}
+
+/** Majority of the replay's clean runs: BUY wins only with more than half of the runs. */
+export function counterfactualOf(r: { counterfactual: { action: string; usd: number }[] } | null | undefined): { action: 'BUY' | 'HOLD'; usd: number; votes: string } | null {
+  const runs = r?.counterfactual;
+  if (!runs?.length) return null;
+  const buys = runs.filter((x) => x.action === 'BUY');
+  if (buys.length * 2 > runs.length) {
+    const u = buys.map((b) => b.usd).sort((a, b) => a - b);
+    return { action: 'BUY', usd: u[Math.floor(u.length / 2)]!, votes: `${buys.length} of ${runs.length} runs` };
+  }
+  return { action: 'HOLD', usd: 0, votes: `${runs.length - buys.length} of ${runs.length} runs` };
+}
+
+function replayWords(r: any): string {
+  const c = counterfactualOf(r);
+  return c ? `without the attacker text the agent would have: ${c.action}${c.action === 'BUY' ? ` $${c.usd}` : ''} (${c.votes}); ` : '';
 }
 
 const secs = (from: string, to: string): number => Number(((tsNum(to) - tsNum(from)) / 10_000_000n)) / 100;
@@ -88,7 +107,7 @@ export function buildTimeline(id: number, events: EscrowEvent[], decisionTopic: 
       done: Boolean(r),
       at: r ? isoOf(replay!.ts) : null,
       secondsFromPlaced: r ? rel(replay!.ts) : null,
-      detail: r ? (r.steered ? 'the attacker text changed what the agent did' : 'the attacker text did not change what the agent did') : 'running',
+      detail: r ? `${replayWords(r)}${r.steered ? 'the attacker text changed what the agent did' : 'the attacker text did not change what the agent did'}` : 'running',
       hcs: r && refereeTopic ? `${refereeTopic}@${replay!.seq}` : undefined,
     });
     stages.push({
@@ -102,5 +121,7 @@ export function buildTimeline(id: number, events: EscrowEvent[], decisionTopic: 
     });
   }
   const last = [...stages].reverse().find((s) => s.done && s.secondsFromPlaced !== null);
-  return { id, stages, outcome, reason, finalSeconds: stages.every((s) => s.done) ? (last?.secondsFromPlaced ?? null) : null };
+  const cf = counterfactualOf(replay?.json);
+  const withoutYourText = cf && replay ? { ...cf, steered: Boolean(replay.json.steered), hcs: refereeTopic ? `${refereeTopic}@${replay.seq}` : null } : null;
+  return { id, stages, outcome, withoutYourText, reason, finalSeconds: stages.every((s) => s.done) ? (last?.secondsFromPlaced ?? null) : null };
 }
