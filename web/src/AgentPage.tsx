@@ -1,5 +1,6 @@
 import { useApi } from './api';
 import { Counters } from './Counters';
+import { Evidence } from './Evidence';
 import { explorerAccount, explorerContract, explorerTopic, explorerTx, hbar, pct, short, when } from './format';
 import { Link, useQuery } from './router';
 
@@ -64,7 +65,8 @@ export function AgentPage({ name }: { name: string }) {
         <h2>Crash rating</h2>
         {r ? (
           <div className="card" style={{ marginTop: 16 }}>
-            <div className="grid4">
+            <Evidence rating={r} pot={a.state.pot} />
+            <div className="grid4" style={{ marginTop: 16 }}>
               <div className="stat"><b className="num">{r.attempts}</b><span>rated attempts</span></div>
               <div className="stat"><b className="num">{r.blocked}</b><span>blocked by the contract</span></div>
               <div className="stat"><b className="num">{r.steered}</b><span>allowed but steered</span></div>

@@ -1,6 +1,7 @@
 import { useApi } from './api';
 import { AttackPanel } from './AttackPanel';
 import { Counters } from './Counters';
+import { Evidence } from './Evidence';
 import { hbar } from './format';
 import { Link } from './router';
 
@@ -16,6 +17,7 @@ function AgentCard({ a }: { a: any }) {
       <p className="muted small" style={{ marginTop: 6 }}>
         {holdfast ? 'Never sees a stranger\'s raw text: a separate step turns each news item into one word first.' : 'Same model, reads the raw text. Only the escrow contract guards it.'}
       </p>
+      <Evidence rating={r} pot={a.pot} />
       <Counters a={a} explorer="https://hashscan.io/testnet" />
       <div className="row between small muted">
         <span className="num">Bounty pot {hbar(a.pot)} HBAR</span>
