@@ -17,6 +17,10 @@
     "plainAgent": {
       "id": "0.0.10978134",
       "evm": "0x281C8E69B443c529464CDA0775a1C20b930D1Bb6"
+    },
+    "windowReferee": {
+      "id": "0.0.10979465",
+      "evm": "0xde2a1c24e54c4cad6cbd4f258943f25365aed6a4"
     }
   },
   "escrows": {
@@ -82,6 +86,41 @@
         "associateTx": "0x2d60b161a70c5661217ac6b9a6e0df9b20872e9df96b9932e4286e6a8cb5190c",
         "floatTx": "0xd295eaa5a75cdac0465a19288914814fb326e17a9c6ae5f2e68c4528b292c3a7",
         "seedPotTx": "0x511c9afd2fc384adc0ad321fdf2a8e1a7fcb4d8bf431631bbb7d1afaef0c3096"
+      }
+    },
+    "holdfastWindow": {
+      "address": "0xaDe5b028CE164b135C8EEbA42326cCd9E687B9e4",
+      "contractId": "0.0.10979466",
+      "deployTx": "0x24fc5f08e5fa5c82f76ce7e1878d1ceee09b4d4709ca4de0f23276c1251f2b1d",
+      "gasUsed": "3995140",
+      "agent": "0x2a9EBAA881A9c35f015e02BA012AD6D8Ee5b01FB",
+      "referee": "0xde2a1c24e54c4cad6cbd4f258943f25365aed6a4",
+      "window": 300,
+      "challengeBountyTinybars": "30000000",
+      "params": {
+        "feed": "0xAF685FB45C12b92b5054ccb9313e135525F9b5d5",
+        "router": "0x00000000000000000000000000000000002e7a5d",
+        "usd": "0x000000000000000000000000000000000006f89a",
+        "whbar": "0x0000000000000000000000000000000000163b5a",
+        "owner": "0x2a9EBAA881A9c35f015e02BA012AD6D8Ee5b01FB",
+        "agent": "0x2a9EBAA881A9c35f015e02BA012AD6D8Ee5b01FB",
+        "fee": "10000000",
+        "agentShareBps": "6000",
+        "dipBps": "0",
+        "jumpBps": "300",
+        "jumpWindow": "3600",
+        "dailyBudgetUsd6": "1000000",
+        "maxSlippageBps": "300",
+        "refundDelay": "1800",
+        "maxTextBytes": "280",
+        "autoCheckpoint": false,
+        "checkpointPeriod": "86400",
+        "scheduleOnAttempt": false
+      },
+      "setup": {
+        "associateTx": "0x724981891858d2f7dd75b930543f3a606ad3ed238a000889535fb1b255e007f2",
+        "seedPotTx": "0x350a9ab8f5520436d3cef8e4ec3bbb91cdddb0bfac91673b4538f298eeab6d98",
+        "fundUsdcTx": "0x26a49f89dd981e54f909ba78a32761b12e9810ec313632061fb7275874db7454"
       }
     }
   },
@@ -322,5 +361,92 @@
         "decisionLog": "0.0.10978465@15"
       }
     ]
+  },
+  "windowLedger": [
+    {
+      "label": "create the referee account",
+      "tx": "0.0.10978103@1796562385.167930565",
+      "feeHbar": 1.01471333,
+      "valueHbar": 2,
+      "status": 1
+    },
+    {
+      "label": "deploy holdfast window escrow",
+      "tx": "0x24fc5f08e5fa5c82f76ce7e1878d1ceee09b4d4709ca4de0f23276c1251f2b1d",
+      "gasUsed": "3995140",
+      "feeHbar": 6.8716408,
+      "valueHbar": 0,
+      "status": 1
+    },
+    {
+      "label": "window escrow: associate",
+      "tx": "0x724981891858d2f7dd75b930543f3a606ad3ed238a000889535fb1b255e007f2",
+      "gasUsed": "1436384",
+      "feeHbar": 2.47058048,
+      "valueHbar": 0,
+      "status": 1
+    },
+    {
+      "label": "window escrow: seed pot",
+      "tx": "0x350a9ab8f5520436d3cef8e4ec3bbb91cdddb0bfac91673b4538f298eeab6d98",
+      "gasUsed": "44884",
+      "feeHbar": 0.07720048,
+      "valueHbar": 0.8,
+      "status": 1
+    },
+    {
+      "label": "buy USDC with HBAR on SaucerSwap",
+      "tx": "0x6eafee779538fc973380e28b3e32d0d06f66d4e3bb30f1332844fb3e09b43537",
+      "gasUsed": "143329",
+      "feeHbar": 0.24652588,
+      "valueHbar": 12.4,
+      "status": 1
+    },
+    {
+      "label": "window escrow: send USDC",
+      "tx": "0x26a49f89dd981e54f909ba78a32761b12e9810ec313632061fb7275874db7454",
+      "gasUsed": "36880",
+      "feeHbar": 0.0634336,
+      "valueHbar": 0,
+      "status": 1
+    },
+    {
+      "label": "create decisions topic",
+      "tx": "0.0.10978103@1796562552.278395388",
+      "feeHbar": 0.60882799,
+      "valueHbar": 0,
+      "status": 1
+    },
+    {
+      "label": "create challenges topic",
+      "tx": "0.0.10978103@1796562559.105866183",
+      "feeHbar": 0.40588533,
+      "valueHbar": 0,
+      "status": 1
+    },
+    {
+      "label": "create results topic",
+      "tx": "0.0.10978103@1796562562.329276807",
+      "feeHbar": 0.60882799,
+      "valueHbar": 0,
+      "status": 1
+    }
+  ],
+  "windowTopics": {
+    "decisions": {
+      "topicId": "0.0.10979468",
+      "createTx": "0.0.10978103@1796562552.278395388",
+      "open": false
+    },
+    "challenges": {
+      "topicId": "0.0.10979469",
+      "createTx": "0.0.10978103@1796562559.105866183",
+      "open": true
+    },
+    "results": {
+      "topicId": "0.0.10979470",
+      "createTx": "0.0.10978103@1796562562.329276807",
+      "open": false
+    }
   }
 }
