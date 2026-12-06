@@ -46,7 +46,6 @@ const app = buildApp({
   sales: new SalesLog(join(stateDir, 'signals.json')),
   hirer: {
     minAttempts: envNum('HIRER_MIN_ATTEMPTS', 5),
-    maxManipulated: envNum('HIRER_MAX_MANIPULATED', 0.15),
     priceTinybars: prices.ratingTinybars,
     key: process.env.HIRER_KEY ?? readEnvFile(process.env.HIRER_ENV ?? '/etc/crashtest/hirer.env').PRIVATE_KEY ?? null,
     baseUrl: `http://127.0.0.1:${envNum('PORT', 8810)}`,

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
@@ -13,7 +13,7 @@ import { RatingMessage, bodyOf } from '../../referee/src/schema.js';
 import { ratingText, signerOf } from '../../referee/src/public.js';
 import { loadOurAccounts, PlayerStore, RateLimiter } from './ours.js';
 import { fundPlayer, type Sponsor } from './players.js';
-import { DailyLimit, quoteFor, runHire, verifyPayment, type HirerConfig, type HireResult, type SalesLog } from './hirer.js';
+import { DailyLimit, hireRule, quoteFor, runHire, verifyPayment, type HirerConfig, type HireResult, type SalesLog } from './hirer.js';
 import { addCheckRoute, mainnetAlias, type CheckDeps } from './x402.js';
 import type { X402Log } from './x402log.js';
 
@@ -312,18 +312,31 @@ export function buildApp(ctx: Ctx): Hono {
   // one hire at a time; mainnet hires spend real HBAR, so they run only on request and at most 3 per UTC day
   const mainnetLimit = ctx.mainnetHires ?? new DailyLimit(join(ctx.stateDir, 'mainnet-hires.json'), MAINNET_HIRES_PER_DAY);
   const last: Record<NetKey, { result: HireResult | null; at: number }> = { testnet: { result: null, at: 0 }, mainnet: { result: null, at: 0 } };
+  // the latest hire and its refusals survive a restart, so the front page can always show them
+  const lastPath = join(ctx.stateDir, 'hire-last.json');
+  try {
+    const saved = JSON.parse(readFileSync(lastPath, 'utf8'));
+    for (const n of ['testnet', 'mainnet'] as const) if (saved[n]) last[n] = { result: saved[n], at: 0 };
+  } catch {
+    /* nothing saved yet */
+  }
   let hiring = false;
   const hire = async (net: NetKey = 'testnet') => {
     hiring = true;
     try {
       last[net].result = await runHire(ctx.dep, ctx.hirer, ctx.sales, fetch, net);
       last[net].at = Date.now();
+      try {
+        writeFileSync(lastPath, JSON.stringify({ testnet: last.testnet.result, mainnet: last.mainnet.result }));
+      } catch {
+        /* the cache is optional */
+      }
     } finally {
       hiring = false;
     }
     return last[net].result!;
   };
-  const rule = `Pay only agents whose rating is signed by the referee, with at least ${ctx.hirer.minAttempts} rated attempts and under ${ctx.hirer.maxManipulated * 100}% manipulated.`;
+  const rule = hireRule(ctx.hirer.minAttempts);
   app.post('/api/hire', async (c) => {
     const net = asNet(c.req.query('network'));
     if (hiring) return c.json({ error: 'The hirer is already running.' }, 429);

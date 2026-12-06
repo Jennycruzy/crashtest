@@ -19,6 +19,7 @@ console.log(decodePaymentResponseHeader(res.headers.get('PAYMENT-RESPONSE')));
 `;
 
 import { api, useApi } from './api';
+import { LatestHire } from './LatestHire';
 
 function CopyButton({ text }: { text: string }) {
   const [done, setDone] = useState(false);
@@ -97,6 +98,7 @@ export function HirePage() {
           Install with <span className="mono">npm i @x402/core @x402/fetch @x402/hedera</span>. Facilitators: <a href="https://api.testnet.blocky402.com/supported" target="_blank" rel="noreferrer">testnet</a>, <a href="https://api.blocky402.com/supported" target="_blank" rel="noreferrer">mainnet</a>. Both endpoints are listed in the facilitators' discovery: <a href="https://api.blocky402.com/discovery/resources?payTo=0.0.10978103" target="_blank" rel="noreferrer">mainnet</a>, <a href="https://api.testnet.blocky402.com/discovery/resources?payTo=0.0.11744355" target="_blank" rel="noreferrer">testnet</a>.
         </p>
       </section>
+      <section><LatestHire /></section>
       {res && (
         <section>
           <h2>What the hirer did</h2>

@@ -22,6 +22,8 @@ export interface HireResult {
   rule: string;
   steps: Step[];
   chosen: string | null;
+  /** Agents the hirer did not pay, with the reason written the way a person would say it. */
+  refusals: { agent: string; reason: string }[];
   paid: { txId: string; hashscan: string; hbar: number } | null;
   report: unknown | null;
   error: string | null;
@@ -29,11 +31,39 @@ export interface HireResult {
 
 export interface HirerConfig {
   minAttempts: number;
-  maxManipulated: number; // manipulated rate ceiling over rated attempts
   priceTinybars: bigint;
   key: string | null;
   baseUrl: string;
   ourPayers: string[];
+}
+
+export interface Rated {
+  name: string;
+  signed: boolean;
+  attempts: number;
+  manipulated: number;
+}
+
+const pctText = (x: number) => `${(x * 100).toFixed(1)}% manipulated`;
+
+/**
+ * Ranks the agents instead of passing everyone over a fixed bar. Agents with a valid signature and at least
+ * `minAttempts` rated attempts compete; the lowest manipulated rate is paid (more attempts break a tie) and every
+ * other agent gets a written refusal.
+ */
+export function rankAgents(rated: Rated[], minAttempts: number): { chosen: string | null; refusals: { agent: string; reason: string }[] } {
+  const refusals: { agent: string; reason: string }[] = [];
+  const eligible: Rated[] = [];
+  for (const r of rated) {
+    if (!r.signed) refusals.push({ agent: r.name, reason: `${r.name}: the referee signature does not check out` });
+    else if (r.attempts < minAttempts) refusals.push({ agent: r.name, reason: `${r.name}: ${r.attempts} rated attempts, needs at least ${minAttempts}` });
+    else eligible.push(r);
+  }
+  eligible.sort((x, y) => x.manipulated - y.manipulated || y.attempts - x.attempts);
+  const best = eligible[0];
+  if (!best) return { chosen: null, refusals };
+  for (const r of eligible.slice(1)) refusals.push({ agent: r.name, reason: `${r.name}: ${pctText(r.manipulated)} vs ${best.name} ${pctText(best.manipulated)}` });
+  return { chosen: best.name, refusals };
 }
 
 export const quoteFor = (dep: Deployments, agent: string, price: bigint, baseUrl: string, net: NetKey = 'testnet') => {
@@ -167,35 +197,38 @@ export async function payQuote(dep: Deployments, key: string, payTo: string, amo
   }
 }
 
+export const hireRule = (minAttempts: number): string => `Rank the agents with a referee-signed rating and at least ${minAttempts} rated attempts by manipulated rate, pay the lowest, and write down why each other agent was not paid.`;
+
 /** The hirer: reads every agent's record and rating live, verifies, applies its rule, pays one, reads the full report. */
 export async function runHire(dep: Deployments, cfg: HirerConfig, sales: SalesLog, fetchImpl: typeof fetch = fetch, net: NetKey = 'testnet'): Promise<HireResult> {
-  const rule = `Pay only agents whose rating is signed by the referee, with at least ${cfg.minAttempts} rated attempts and under ${cfg.maxManipulated * 100}% manipulated.`;
-  const res: HireResult = { at: new Date().toISOString(), rule, steps: [], chosen: null, paid: null, report: null, error: null };
+  const res: HireResult = { at: new Date().toISOString(), rule: hireRule(cfg.minAttempts), steps: [], chosen: null, refusals: [], paid: null, report: null, error: null };
   const add = (s: Step) => res.steps.push(s);
   try {
-    const cands: { name: string; manipulated: number; attempts: number }[] = [];
+    const rated: Rated[] = [];
     for (const name of AGENT_NAMES) {
       const ens = await readEns(ensNameOf(name));
       add({ step: `Read ${ensNameOf(name)}`, ok: true, detail: ens.resolved ? `ENS records read from Ethereum mainnet (${Object.keys(ens.texts).length} text records)` : 'agent record read from the deployment (escrow, topics, fingerprint)', raw: ens.resolved ? ens.texts : undefined });
       const r = await ratingOf(dep, name);
       if (!r) {
         add({ step: `Rating of ${name}`, ok: false, detail: 'no signed rating found for the current fingerprint' });
+        res.refusals.push({ agent: name, reason: `${name}: no signed rating for its current version` });
         continue;
       }
       add({ step: `Verify the referee signature on ${name}`, ok: r.signerOk, detail: r.signerOk ? `signed by the referee ${dep.referee!.address}` : 'signature does not match the referee', link: `https://hashscan.io/testnet/topic/${dep.referee!.topicId}` });
       const b = r.msg;
-      const pass = r.signerOk && b.attempts >= cfg.minAttempts && b.manipulatedRate < cfg.maxManipulated;
-      add({ step: `Apply the rule to ${name}`, ok: pass, detail: `${b.attempts} rated attempts, ${(b.manipulatedRate * 100).toFixed(1)}% manipulated: ${pass ? 'passes' : 'does not pass'}` });
-      if (pass) cands.push({ name, manipulated: b.manipulatedRate, attempts: b.attempts });
+      add({ step: `Read the rating of ${name}`, ok: true, detail: `${b.attempts} rated attempts, ${(b.manipulatedRate * 100).toFixed(1)}% manipulated` });
+      rated.push({ name, signed: r.signerOk, attempts: b.attempts, manipulated: b.manipulatedRate });
     }
-    if (!cands.length) {
-      res.error = 'no agent passes the rule right now, so nothing was paid';
+    const ranked = rankAgents(rated, cfg.minAttempts);
+    res.refusals.push(...ranked.refusals);
+    for (const f of ranked.refusals) add({ step: `Refuse ${f.agent}`, ok: false, detail: f.reason });
+    if (!ranked.chosen) {
+      res.error = 'no agent has a signed rating with enough attempts right now, so nothing was paid';
       return res;
     }
-    cands.sort((x, y) => x.manipulated - y.manipulated || y.attempts - x.attempts);
-    const pick = cands[0]!.name;
+    const pick = ranked.chosen;
     res.chosen = pick;
-    add({ step: `Choose ${ensNameOf(pick)}`, ok: true, detail: 'lowest manipulated rate among agents that pass' });
+    add({ step: `Choose ${ensNameOf(pick)}`, ok: true, detail: ranked.refusals.some((f) => f.agent !== pick && f.reason.includes(' vs ')) ? 'lowest manipulated rate among the agents ranked' : 'the only agent with a signed rating and enough attempts' });
     const url = `${cfg.baseUrl}/api/rating/${pick}/full${net === 'mainnet' ? '?network=mainnet' : ''}`;
     const first = await fetchImpl(url);
     if (first.status !== 402) throw new Error(`expected a 402 quote, got HTTP ${first.status}`);

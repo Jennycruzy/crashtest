@@ -2,6 +2,7 @@ import { useApi } from './api';
 import { AttackPanel } from './AttackPanel';
 import { Counters } from './Counters';
 import { Evidence } from './Evidence';
+import { LatestHire } from './LatestHire';
 import { hbar } from './format';
 import { Link } from './router';
 
@@ -102,6 +103,8 @@ export function Home({ config }: { config: any }) {
       </section>
 
       <section>{config && <AttackPanel config={config} stats={s} />}</section>
+
+      <section><LatestHire compact /></section>
 
       <section><MainnetStrip /></section>
 

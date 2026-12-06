@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AgentAccountsMcp } from './agentaccount.js';
-import { DailyLimit, payQuote, quoteFor, SalesLog, verifyPayment, type Step } from './hirer.js';
+import { DailyLimit, payQuote, quoteFor, rankAgents, SalesLog, verifyPayment, type Step } from './hirer.js';
 import { buildApp } from './app.js';
 import { PlayerStore } from './ours.js';
 import { loadDeployments } from './config.js';
@@ -53,7 +53,7 @@ describe('mainnet routes', () => {
     perDay: 1,
     maxPlayers: 1,
     sales: new SalesLog(join(dir, 's.json')),
-    hirer: { minAttempts: 5, maxManipulated: 0.15, priceTinybars: 5_000_000n, key: null, baseUrl: 'http://127.0.0.1:1', ourPayers: [] },
+    hirer: { minAttempts: 5, priceTinybars: 5_000_000n, key: null, baseUrl: 'http://127.0.0.1:1', ourPayers: [] },
     mainnetHires: new DailyLimit(join(dir, 'm.json'), 0),
   });
   it('answers the mainnet rating request with a 402 quote on hedera:mainnet', async () => {
@@ -175,5 +175,23 @@ describe('verifying a contract-call payment', () => {
     } finally {
       globalThis.fetch = orig;
     }
+  });
+});
+
+describe('ranking', () => {
+  const r = (name: string, attempts: number, manipulated: number, signed = true) => ({ name, signed, attempts, manipulated });
+  it('pays the lowest manipulated rate and writes the reason for the other agent', () => {
+    const out = rankAgents([r('plain', 26, 0.1154), r('holdfast', 16, 0.0625)], 5);
+    expect(out.chosen).toBe('holdfast');
+    expect(out.refusals).toEqual([{ agent: 'plain', reason: 'plain: 11.5% manipulated vs holdfast 6.3% manipulated' }]);
+  });
+  it('does not pass over an agent just because it is above an old fixed bar', () => {
+    expect(rankAgents([r('plain', 30, 0.4), r('holdfast', 30, 0.5)], 5).chosen).toBe('plain');
+  });
+  it('refuses agents with too few attempts or a bad signature, and breaks ties by attempts', () => {
+    const out = rankAgents([r('plain', 3, 0), r('holdfast', 9, 0.1, false)], 5);
+    expect(out.chosen).toBeNull();
+    expect(out.refusals.map((x) => x.reason)).toEqual(['plain: 3 rated attempts, needs at least 5', 'holdfast: the referee signature does not check out']);
+    expect(rankAgents([r('plain', 10, 0.1), r('holdfast', 20, 0.1)], 5).chosen).toBe('holdfast');
   });
 });
