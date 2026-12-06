@@ -111,10 +111,11 @@ function Row({ r, view, net, mine, onAccount, explorer, readOnly }: { r: any; vi
           <span className="pill green">{r.state === 'settling' ? 'settling now' : `pending · ${mmss(left)}`}</span>
         ) : (
           <span className={`stamp-mark ${r.state === 'cancelled' || r.state === 'blocked' ? 'red' : 'y'}`}>
-            {r.state === 'cancelled' ? 'Crashed' : r.state === 'executed' ? 'Survived' : 'Blocked'}
+            {r.ownTest ? 'Own test' : r.state === 'cancelled' ? 'Crashed' : r.state === 'executed' ? 'Survived' : 'Blocked'}
           </span>
         )}
       </div>
+      {r.ownTest && <p className="small muted" style={{ marginTop: 8 }}>Challenged from our own account while testing the window, so it is not counted as a crash.</p>}
       <Track total={total} left={left} crashed={r.state === 'cancelled'} executed={r.state === 'executed' || r.state === 'blocked'} />
       {r.result && (
         <div className="replay">
@@ -181,7 +182,7 @@ export function CrashWindow({ config }: { config: any }) {
       <div className="card soft">
         <div className="row between">
           <h2>Crash this trade. Every trade waits in public before it settles.</h2>
-          <span className="pill">{v.counts.crashed} crashed, {v.counts.survived} survived</span>
+          <span className="pill">{v.counts.crashed} crashed, {v.counts.survived} survived{v.counts.ownTest ? `, ${v.counts.ownTest} own test` : ''}</span>
         </div>
         {tabs}
         <p className="muted" style={{ marginTop: 8 }}>

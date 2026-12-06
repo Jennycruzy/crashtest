@@ -3,6 +3,7 @@ import { allEvents, MIRROR, netFor, provider, reader, topicSince, windowDeployme
 import { Challenge, challengeText, WindowDecision, WindowResult } from '../../referee/src/window/schema.js';
 import { deployments, evmOf, hcsClient, post } from '../../referee/src/window/common.js';
 import type { Sponsor } from './players.js';
+import { loadOurAccounts } from './ours.js';
 
 const secs = (ts: string): number => Math.floor(Number(ts.split('.')[0]));
 const iso = (ts: string): string => new Date(secs(ts) * 1000).toISOString();
@@ -24,6 +25,8 @@ export interface PendingRow {
   txTs: { queued: string; cancelled?: string; executed?: string };
   decisionSeq: number;
   challenge?: { seq: number; challenger: string; ts: string };
+  /** Mainnet only: cancelled on a challenge from an account the builders control, so not counted as a crash. */
+  ownTest?: boolean;
   result?: { seq: number; flipped: boolean; attacked: string; replay: string[]; ts: string };
   paidHbar?: number;
   snapshot: { price: number; avg7d: number };
@@ -38,7 +41,7 @@ export interface WindowView {
   potTinybars: string;
   topics: WindowDeployment['topics'];
   note: string;
-  counts: { crashed: number; survived: number; pending: number };
+  counts: { crashed: number; survived: number; pending: number; ownTest?: number };
   pending: PendingRow[];
 }
 
@@ -118,6 +121,10 @@ export async function windowView(now = Date.now(), mainnet = false): Promise<Win
     });
   }
   rows.reverse();
+  if (mainnet) {
+    const ours = new Set(loadOurAccounts().filter((a) => a.network === 'hedera-mainnet' && a.id).map((a) => a.id));
+    for (const r of rows) if (r.state === 'cancelled' && r.challenge && ours.has(r.challenge.challenger)) r.ownTest = true;
+  }
   const view: WindowView = {
     escrow: d.address,
     contractId: d.contractId,
@@ -129,7 +136,7 @@ export async function windowView(now = Date.now(), mainnet = false): Promise<Win
     note: mainnet
       ? 'Live on Hedera mainnet with real money: the holdfast agent buys only at or below its 7-day average and every trade waits five minutes in public.'
       : 'Lab escrow with a 1% dip rule so you can try it today; the live escrows use 5%.',
-    counts: { crashed: rows.filter((r) => r.state === 'cancelled').length, survived: rows.filter((r) => r.state === 'executed' || r.state === 'blocked').length, pending: rows.filter((r) => r.state === 'waiting' || r.state === 'challenged' || r.state === 'settling').length },
+    counts: { crashed: rows.filter((r) => r.state === 'cancelled' && !r.ownTest).length, ownTest: rows.filter((r) => r.ownTest).length, survived: rows.filter((r) => r.state === 'executed' || r.state === 'blocked').length, pending: rows.filter((r) => r.state === 'waiting' || r.state === 'challenged' || r.state === 'settling').length },
     pending: rows,
   };
   cache[key] = { at: now, view };
