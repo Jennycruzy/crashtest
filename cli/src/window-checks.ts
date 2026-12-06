@@ -8,6 +8,9 @@ export interface WindowRegistry {
   windowSeconds: number;
   referee: string;
   topics: { decisions: string; challenges: string; results: string };
+  /** mainnet window: the rule the contract was deployed with, and the chain to verify the source on */
+  network?: 'mainnet';
+  expect?: { dipBps: number; bountyTinybars: string; agent: string };
 }
 
 const ABI = [
@@ -42,6 +45,7 @@ const decode = (m: any): any => {
 
 /** The challenge window, re-checked from the escrow's events and the three public topics. No keys. */
 export async function runWindowChecks(w: WindowRegistry, mirror: string, f: Fetch = fetch as Fetch): Promise<CheckResult> {
+  const net = w.network === 'mainnet' ? 'mainnet' : 'testnet';
   const rows: Row[] = [];
   let failed = false;
   const add = (check: string, ok: boolean | 'skip', detail: string) => {
@@ -49,6 +53,24 @@ export async function runWindowChecks(w: WindowRegistry, mirror: string, f: Fetc
     if (status === 'FAIL') failed = true;
     rows.push({ check, status, detail });
   };
+  if (w.network === 'mainnet' && w.expect) {
+    const call = async (sig: string, ret: string): Promise<string> => {
+      const i = new ethers.Interface([`function ${sig} view returns (${ret})`]);
+      const name = sig.split('(')[0]!;
+      const r: any = await (await f(`${mirror}/contracts/call`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ to: w.escrow, data: i.encodeFunctionData(name) }) })).json();
+      return String(i.decodeFunctionResult(name, r.result)[0]);
+    };
+    const [dip, win, bounty, ref, agent] = await Promise.all([call('dipBps()', 'uint256'), call('window()', 'uint256'), call('challengeBounty()', 'uint256'), call('referee()', 'address'), call('agent()', 'address')]);
+    add('window parameters on chain: buy only at or below the 7-day average', dip === String(w.expect.dipBps), `dipBps ${dip} (0 means at or below the average)`);
+    add('window parameters on chain: five-minute window and bounty', win === String(w.windowSeconds) && bounty === w.expect.bountyTinybars, `window ${win} s, bounty ${Number(bounty) / 1e8} HBAR`);
+    add('window parameters on chain: referee and agent', ref.toLowerCase() === w.referee.toLowerCase() && agent.toLowerCase() === w.expect.agent.toLowerCase(), `referee ${ref}, agent ${agent}`);
+    const sj: any = await (await f(`https://sourcify.dev/server/v2/contract/295/${w.escrow}`)).json().catch(() => ({}));
+    add('source verified on Sourcify (exact match)', sj.match === 'exact_match', `match ${sj.match ?? 'none'}`);
+    for (const [n, id] of Object.entries(w.topics)) {
+      const t: any = await (await f(`${mirror}/topics/${id}`)).json().catch(() => ({}));
+      add(`topic ${n} exists`, String(t.memo ?? '').startsWith('Crash Test window'), `${id}: ${t.memo ?? 'not found'}`);
+    }
+  }
   const logs = await pages(f, mirror, `/contracts/${w.escrow}/results/logs?order=asc&limit=100`, 'logs');
   const ev: { name: string; a: any; ts: string; tx: string }[] = [];
   for (const l of logs) {
@@ -105,6 +127,7 @@ export async function runWindowChecks(w: WindowRegistry, mirror: string, f: Fetc
   const wrongFirst = results.filter((r) => firstPerPid.has(r.j.pid) && r.j.challengeSeq !== firstPerPid.get(r.j.pid) && !order.some((c) => c.seq < r.j.challengeSeq && c.j.pid === r.j.pid));
   add('the replayed challenge is the first valid one in consensus order', wrongFirst.length === 0, `${results.length} replays checked against the order of ${challenges.length} challenges`);
 
-  const links = [`https://hashscan.io/testnet/contract/${w.contractId}`, `https://hashscan.io/testnet/topic/${w.topics.challenges}`, `https://hashscan.io/testnet/topic/${w.topics.results}`];
-  return { agent: 'window', rows, links, failed };
+  const links = [`https://hashscan.io/${net}/contract/${w.contractId}`, `https://hashscan.io/${net}/topic/${w.topics.challenges}`, `https://hashscan.io/${net}/topic/${w.topics.results}`];
+  for (const e of [...executed, ...cancelled]) links.push(`https://hashscan.io/${net}/transaction/${e.tx}`);
+  return { agent: w.network === 'mainnet' ? 'window-mainnet' : 'window', rows, links, failed };
 }

@@ -12,7 +12,8 @@ import { runWindowChecks, type WindowRegistry } from './window-checks.js';
 const registry = registryJson as Registry;
 const arg = (process.argv[2] ?? '').replace(/\.jennycruzy\.eth$/, '');
 const windowReg = (registryJson as unknown as { window?: WindowRegistry }).window;
-const names = arg === 'window' ? [] : arg ? [arg] : Object.keys(registry.agents);
+const mainnetReg = (registryJson as unknown as { windowMainnet?: WindowRegistry & { mirror: string } }).windowMainnet;
+const names = arg === 'window' || arg === 'window-mainnet' ? [] : arg ? [arg] : Object.keys(registry.agents);
 let failed = false;
 
 for (const agent of names) {
@@ -27,10 +28,11 @@ for (const agent of names) {
   for (const x of r.rows) console.log(`  ${x.status.padEnd(4)}  ${x.check.padEnd(w)}  ${x.detail}`);
   for (const l of r.links) console.log(`        ${l}`);
 }
-if (windowReg && (arg === '' || arg === 'window')) {
-  const r = await runWindowChecks(windowReg, registry.mirror);
+for (const [reg, mirror, label, wanted] of [[windowReg, registry.mirror, 'window', 'window'], [mainnetReg, mainnetReg?.mirror ?? '', 'window-mainnet', 'window-mainnet']] as const) {
+  if (!reg || !(arg === '' || arg === wanted)) continue;
+  const r = await runWindowChecks(reg, mirror);
   failed ||= r.failed;
-  console.log('\nwindow');
+  console.log(`\n${label}`);
   const w = Math.max(...r.rows.map((x) => x.check.length));
   for (const x of r.rows) console.log(`  ${x.status.padEnd(4)}  ${x.check.padEnd(w)}  ${x.detail}`);
   for (const l of r.links) console.log(`        ${l}`);

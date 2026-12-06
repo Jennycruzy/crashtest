@@ -29,5 +29,23 @@
       "challenges": "0.0.11759356",
       "results": "0.0.11759357"
     }
+  },
+  "windowMainnet": {
+    "mirror": "https://mainnet-public.mirrornode.hedera.com/api/v1",
+    "network": "mainnet",
+    "escrow": "0xaDe5b028CE164b135C8EEbA42326cCd9E687B9e4",
+    "contractId": "0.0.10979466",
+    "windowSeconds": 300,
+    "referee": "0xde2a1c24e54c4cad6cbd4f258943f25365aed6a4",
+    "expect": {
+      "dipBps": 0,
+      "bountyTinybars": "30000000",
+      "agent": "0x2a9EBAA881A9c35f015e02BA012AD6D8Ee5b01FB"
+    },
+    "topics": {
+      "decisions": "0.0.10979468",
+      "challenges": "0.0.10979469",
+      "results": "0.0.10979470"
+    }
   }
 }
