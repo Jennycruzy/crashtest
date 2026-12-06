@@ -14,6 +14,7 @@ StateDirectory=crashtest/window-referee-mainnet
 Environment=STATE_DIR=/var/lib/crashtest/window-referee-mainnet
 Environment=NODE_ENV=production
 Environment=NETWORK=mainnet
+Environment=MODEL=openai/gpt-4.1-mini
 Environment=MODEL_SPEND_CAP_USD=0.1
 ExecStart=/opt/crashtest/node_modules/.bin/tsx /opt/crashtest/referee/src/window/referee.ts run
 Restart=on-failure
