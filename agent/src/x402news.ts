@@ -8,6 +8,8 @@ export function x402Buyer(o: { url: string; network: 'mainnet' | 'testnet'; acco
   const signer = createClientHederaSigner(o.accountId, PrivateKey.fromStringECDSA(o.privateKeyHex.replace(/^0x/, '')), { network: `hedera:${o.network}` });
   const client = new x402Client()
     .register('hedera:*', new ExactHederaScheme(signer))
+    // the seller lists several networks: only the USDC offer on ours may be signed
+    .registerPolicy((_v, reqs) => reqs.filter((r) => r.network === `hedera:${o.network}` && r.asset === o.usdcId))
     .setSpendControls({ allowedAssets: [{ network: `hedera:${o.network}`, asset: o.usdcId, maxAmountPerPayment: o.maxAtomic.toString() }] });
   const pay = wrapFetchWithPayment(fetch, client);
   /** The price the seller asks for in USDC on this network, read from its 402 answer before anything is signed. */
