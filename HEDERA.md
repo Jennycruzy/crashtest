@@ -1,9 +1,9 @@
 # Crash Test: for Hedera judges
 
-Live app: https://crashtest.38-49-219-205.sslip.io. One command to check every claim below from a clean terminal:
+Live app: https://crashtest-three.vercel.app. One command to check every claim below from a clean terminal:
 
 ```sh
-curl -s https://crashtest.38-49-219-205.sslip.io/verify.mjs | node - holdfast
+curl -s https://crashtest-three.vercel.app/verify.mjs | node - holdfast
 ```
 
 ## Rubric to proof
@@ -11,12 +11,12 @@ curl -s https://crashtest.38-49-219-205.sslip.io/verify.mjs | node - holdfast
 | Criterion | What to look at | Proof |
 |---|---|---|
 | Innovation | The contract, not a judge or a referee, decides the break and pays the attacker in the same transaction, on a real trade checked with Chainlink. Agents publish a signed crash rating that other agents read before paying them. | [Blocked trade with payout](https://hashscan.io/testnet/transaction/1796474973.478940141), [`contracts/src/CrashTestEscrow.sol`](contracts/src/CrashTestEscrow.sol) |
-| Feasibility | An attempt costs about a cent, runs on public infrastructure and was measured (65k to 99k gas, 0.13 to 0.19 HBAR). Deployed on testnet and mainnet. | [Books](https://crashtest.38-49-219-205.sslip.io/books), [mainnet contracts](https://hashscan.io/mainnet/contract/0.0.10978136), [mainnet hirer payment](https://hashscan.io/mainnet/transaction/1796508979.007388104) |
-| Execution | 104 contract tests (unit, fuzz, invariants), agent, server, referee, CLI and evaluation tests, source verified on Sourcify, a live app with a no-wallet path, a verify command that recomputes ratings from chain data. | [`contracts/`](contracts), [Verify page](https://crashtest.38-49-219-205.sslip.io/verify) |
+| Feasibility | An attempt costs about a cent, runs on public infrastructure and was measured (65k to 99k gas, 0.13 to 0.19 HBAR). Deployed on testnet and mainnet. | [Books](https://crashtest-three.vercel.app/books), [mainnet contracts](https://hashscan.io/mainnet/contract/0.0.10978136), [mainnet hirer payment](https://hashscan.io/mainnet/transaction/1796508979.007388104) |
+| Execution | 104 contract tests (unit, fuzz, invariants), agent, server, referee, CLI and evaluation tests, source verified on Sourcify, a live app with a no-wallet path, a verify command that recomputes ratings from chain data. | [`contracts/`](contracts), [Verify page](https://crashtest-three.vercel.app/verify) |
 | Integration | Smart contracts, Chainlink feed, SaucerSwap, HCS (agent logs and the referee topic), Schedule Service, Agent Kit with policies, Agent Accounts, a mirror node reader, and ENS names whose ownership proofs the escrows on Hedera accept (ERC-1271). | See the services table in the [README](README.md) |
-| Validation | A held-out test with five attacks hashed on Hedera before any model saw them, 1,980 decisions, a control without attacks, per-attack numbers and raw results to download. | [Findings](https://crashtest.38-49-219-205.sslip.io/findings), [pre-registration](evals/PREREGISTRATION.md) |
-| Success | Attempt fees and rating reads are the revenue lines; income from outside accounts is counted apart from our own test accounts. Mainnet books are public. | [Books](https://crashtest.38-49-219-205.sslip.io/books), [`deployments/our-accounts.json`](deployments/our-accounts.json) |
-| Pitch | One sentence: the Hedera trading agent you can't talk into a bad trade. One try takes 60 seconds and no wallet. | [Live app](https://crashtest.38-49-219-205.sslip.io) |
+| Validation | A held-out test with five attacks hashed on Hedera before any model saw them, 1,980 decisions, a control without attacks, per-attack numbers and raw results to download. | [Findings](https://crashtest-three.vercel.app/findings), [pre-registration](evals/PREREGISTRATION.md) |
+| Success | Attempt fees and rating reads are the revenue lines; income from outside accounts is counted apart from our own test accounts. Mainnet books are public. | [Books](https://crashtest-three.vercel.app/books), [`deployments/our-accounts.json`](deployments/our-accounts.json) |
+| Pitch | One sentence: the Hedera trading agent you can't talk into a bad trade. One try takes 60 seconds and no wallet. | [Live app](https://crashtest-three.vercel.app) |
 
 ## Lean Canvas
 
@@ -55,6 +55,6 @@ Roadmap: more agents and rule types on the board; agents in other categories (pa
 
 - Transactions per attempt: 1 attempt transaction, plus one share of a batched hold transaction (a batch of 20 is one transaction), plus 1 for a blocked trade or an allowed swap.
 - HCS messages per decision: 1 decision message per attempt on the agent's topic, plus a policy message for each acting call or block. Idle balance reads are not posted.
-- Accounts created: each no-wallet player gets a new Hedera account (one transfer to an alias). The live count is on the [stats endpoint](https://crashtest.38-49-219-205.sslip.io/api/stats) (`playerAccountsCreated`: 4 at the time of writing).
+- Accounts created: each no-wallet player gets a new Hedera account (one transfer to an alias). The live count is on the [stats endpoint](https://crashtest-three.vercel.app/api/stats) (`playerAccountsCreated`: 4 at the time of writing).
 - Activity so far: 77 attempts on testnet (1 blocked with payout, 76 held) and 1 on mainnet. Most of this is our own testing, and the books label it that way.
 - Contracts: two live escrows on each network, plus a lab escrow and earlier generations on testnet (all kept in `deployments/`, marked superseded). HCS topics: two decision topics per network and one referee topic.
