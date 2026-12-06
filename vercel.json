@@ -4,7 +4,21 @@
   "buildCommand": "pnpm --filter @crashtest/web build",
   "outputDirectory": "web/dist",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://crashtest.38-49-219-205.sslip.io/api/:path*" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/api/:path*",
+      "destination": "https://crashtest.38-49-219-205.sslip.io/api/:path*"
+    },
+    {
+      "source": "/verify.mjs",
+      "destination": "https://crashtest.38-49-219-205.sslip.io/verify.mjs"
+    },
+    {
+      "source": "/downloads/:path*",
+      "destination": "https://crashtest.38-49-219-205.sslip.io/downloads/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
   ]
 }
