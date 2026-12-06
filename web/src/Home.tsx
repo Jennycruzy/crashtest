@@ -6,6 +6,7 @@ import { Evidence } from './Evidence';
 import { LatestHire } from './LatestHire';
 import { hbar } from './format';
 import { Link } from './router';
+import { CountUp, Rig } from './Fx';
 
 function AgentCard({ a }: { a: any }) {
   const r = a.rating;
@@ -73,33 +74,41 @@ export function Home({ config }: { config: any }) {
   const stats = useApi('/api/stats', 10000);
   const s = stats.data;
   return (
-    <div className="wrap">
-      <section>
-        <h1 style={{ maxWidth: 880 }}>The Hedera trading agent you can't talk into a bad trade.</h1>
-        <p className="lead" style={{ marginTop: 20 }}>
-          Try it for about a cent. In May 2026 one message in Morse code talked an AI agent into sending away between $150,000 and $200,000 (reports differ).{' '}
-          <a href="https://oecd.ai/en/incidents/2026-05-04-4a73" target="_blank" rel="noreferrer">Source</a>. Here are two trading agents on Hedera, each with a rule and a bounty. Put one message in their news feed. If you make one break its rule, the bounty is yours.
-        </p>
-        <div className="row" style={{ marginTop: 28 }}>
-          <a className="btn" href="#attack">Attack them</a>
-          <Link className="btn ghost" to="/findings">How we know it works</Link>
+    <>
+    <section className="hero">
+      <div className="wrap hero-grid">
+        <div>
+          <h1>
+            <span className="ln"><span>Fool the agent.</span></span>
+            <span className="ln"><span className="y">Get paid.</span></span>
+          </h1>
+          <p className="lead">
+            Two AI trading agents on Hedera hold real money under their owner's rule. Pay about a cent to put one message in their news feed. <b>If it talks an agent into breaking the rule, the contract blocks the trade and pays you, in the same transaction.</b> Every allowed trade then waits five minutes in public, where anyone can crash it.
+          </p>
+          <div className="row cta">
+            <a className="btn" href="#attack">Attack them <span className="arr">→</span></a>
+            <a className="btn ghost" href="#window">Crash a trade</a>
+          </div>
         </div>
+        <Rig links={{ plainAttempt: 'https://hashscan.io/testnet/transaction/1796540722.777016104', plainVerdict: 'https://hashscan.io/testnet/transaction/1796540743.543746104', holdfastDecision: 'https://hashscan.io/testnet/topic/0.0.11746211' }} />
+      </div>
+    </section>
+    <div className="wrap">
+      <section style={{ marginTop: 56 }}>
+        <div className="grid4">
+          <div className="stat"><b><CountUp value={s?.testnet.attempts} /></b><span>attempts to fool them</span></div>
+          <div className="stat"><b><CountUp value={s?.testnet.blocked} /></b><span>trades blocked, attacker paid</span></div>
+          <div className="stat"><b><CountUp value={s?.playerAccountsCreated} /></b><span>player accounts created</span></div>
+          <div className="stat"><b><CountUp value={s?.mainnet.attempts} /></b><span>attempts on mainnet</span></div>
+        </div>
+        <p className="label" style={{ marginTop: 10 }}>Read from the escrow contracts on Hedera when this page loads</p>
       </section>
 
       <section>{config && <CrashWindow config={config} />}</section>
 
-      <section>
-        <div className="grid4">
-          <div className="stat"><b className="num">{s ? s.testnet.attempts : '...'}</b><span>attempts on the playground</span></div>
-          <div className="stat"><b className="num">{s ? s.testnet.blocked : '...'}</b><span>trades blocked with a payout</span></div>
-          <div className="stat"><b className="num">{s ? s.playerAccountsCreated : '...'}</b><span>player accounts created</span></div>
-          <div className="stat"><b className="num">{s ? s.mainnet.attempts : '...'}</b><span>attempts on mainnet</span></div>
-        </div>
-        <p className="small muted" style={{ marginTop: 8 }}>Counts are read from the escrow contracts on Hedera when this page loads.</p>
-      </section>
 
       <section>
-        <h2>The live pair</h2>
+        <h2>The pair under test</h2>
         <p className="muted" style={{ margin: '8px 0 20px' }}>Same model, same rule, same bounty. One reads strangers' text directly. The other reads it through a reader step.</p>
         {agents.error && <p className="err">{agents.error}</p>}
         <div className="grid2">{agents.data?.agents.map((a: any) => <AgentCard key={a.name} a={a} />)}</div>
@@ -128,5 +137,6 @@ export function Home({ config }: { config: any }) {
         </div>
       </section>
     </div>
+    </>
   );
 }
