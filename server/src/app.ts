@@ -16,6 +16,7 @@ import { fundPlayer, type Sponsor } from './players.js';
 import { DailyLimit, hireRule, quoteFor, runHire, verifyPayment, type HirerConfig, type HireResult, type SalesLog } from './hirer.js';
 import { addCheckRoute, mainnetAlias, type CheckDeps } from './x402.js';
 import type { X402Log } from './x402log.js';
+import { submitChallenge, windowView } from './window.js';
 
 export interface Ctx {
   dep: Deployments;
@@ -262,6 +263,23 @@ export function buildApp(ctx: Ctx): Hono {
     const player = { address: p.data.address, accountId: f.accountId, createdAt: new Date().toISOString(), fundTx: f.txHash, ip };
     ctx.players.add(player);
     return c.json({ address: player.address, accountId: player.accountId, fundTx: player.fundTx, existing: false });
+  });
+
+  app.get('/api/window', async (c) => c.json(await windowView()));
+
+  const challenges = new RateLimiter(30, 3_600_000);
+  app.post('/api/challenge', async (c) => {
+    if (!ctx.sponsor) return c.json({ error: 'The free path is switched off. Submit your challenge from your own account.' }, 503);
+    const body = await c.req.json().catch(() => null);
+    const p = z.object({ pid: z.number().int().min(0), attemptId: z.number().int().min(0), challenger: z.string().regex(/^0\.0\.\d+$/), sig: z.string().regex(/^0x[0-9a-fA-F]{130}$/) }).safeParse(body);
+    if (!p.success) return c.json({ error: 'Send pid, attemptId, challenger (a Hedera account id) and sig.' }, 400);
+    const ip = (c.req.header('x-vercel-forwarded-for') ?? c.req.header('x-forwarded-for') ?? '').split(',')[0]!.trim() || 'local';
+    if (!challenges.take(ip)) return c.json({ error: 'Too many challenges from this address. Try again later.' }, 429);
+    try {
+      return c.json(await submitChallenge(ctx.sponsor, p.data));
+    } catch (e: any) {
+      return c.json({ error: String(e?.message ?? e).slice(0, 200) }, 400);
+    }
   });
 
   app.get('/api/health', async (c) => {

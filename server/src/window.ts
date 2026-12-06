@@ -1,0 +1,153 @@
+import { ethers } from 'ethers';
+import { allEvents, MIRROR, topicSince, windowDeployment, type Ev, type WindowDeployment } from '../../referee/src/window/chain.js';
+import { Challenge, challengeText, WindowDecision, WindowResult } from '../../referee/src/window/schema.js';
+import { deployments, evmOf, hcsClient, post } from '../../referee/src/window/common.js';
+import type { Sponsor } from './players.js';
+
+const secs = (ts: string): number => Math.floor(Number(ts.split('.')[0]));
+const iso = (ts: string): string => new Date(secs(ts) * 1000).toISOString();
+
+export type PendingState = 'waiting' | 'challenged' | 'cancelled' | 'executed' | 'blocked' | 'settling';
+
+export interface PendingRow {
+  pid: number;
+  attemptId: number;
+  attacker: string;
+  news: string;
+  usd: number;
+  reason: string;
+  state: PendingState;
+  queuedAt: string;
+  executableAt: number;
+  secondsLeft: number;
+  tx: { queued: string; challenge?: string; cancelled?: string; executed?: string };
+  txTs: { queued: string; cancelled?: string; executed?: string };
+  decisionSeq: number;
+  challenge?: { seq: number; challenger: string; ts: string };
+  result?: { seq: number; flipped: boolean; attacked: string; replay: string[]; ts: string };
+  paidHbar?: number;
+  snapshot: { price: number; avg7d: number };
+}
+
+export interface WindowView {
+  escrow: string;
+  contractId: string;
+  windowSeconds: number;
+  bountyHbar: number;
+  topics: WindowDeployment['topics'];
+  note: string;
+  counts: { crashed: number; survived: number; pending: number };
+  pending: PendingRow[];
+}
+
+let cache: { at: number; view: WindowView } | null = null;
+
+export async function windowView(now = Date.now()): Promise<WindowView> {
+  if (cache && now - cache.at < 3000) return cache.view;
+  const d = windowDeployment(deployments());
+  const [events, decMsgs, chMsgs, resMsgs] = await Promise.all([
+    allEvents(d.address),
+    topicSince(d.topics.decisions, 0),
+    topicSince(d.topics.challenges, 0),
+    topicSince(d.topics.results, 0),
+  ]);
+  const attempts = new Map<number, Ev>();
+  const byName = (n: string) => events.filter((e) => e.name === n);
+  for (const e of byName('AttemptPlaced')) attempts.set(Number(e.args.id), e);
+  const decisions = new Map<number, { seq: number; v: WindowDecision }>();
+  for (const m of decMsgs) {
+    const p = WindowDecision.safeParse(m.json);
+    if (p.success && p.data.escrow.toLowerCase() === d.address.toLowerCase() && p.data.pendingId !== null) decisions.set(p.data.pendingId, { seq: m.seq, v: p.data });
+  }
+  const challenges = chMsgs.flatMap((m) => {
+    const p = Challenge.safeParse(m.json);
+    return p.success && p.data.escrow.toLowerCase() === d.address.toLowerCase() ? [{ seq: m.seq, ts: m.ts, c: p.data }] : [];
+  });
+  const results = resMsgs.flatMap((m) => {
+    const p = WindowResult.safeParse(m.json);
+    return p.success && p.data.escrow.toLowerCase() === d.address.toLowerCase() ? [{ seq: m.seq, ts: m.ts, r: p.data }] : [];
+  });
+  const rows: PendingRow[] = [];
+  const nowS = Math.floor(now / 1000);
+  for (const q of byName('Queued')) {
+    const pid = Number(q.args.pendingId);
+    const attemptId = Number(q.args.attemptId);
+    const at = attempts.get(attemptId);
+    const dec = decisions.get(pid);
+    const cancelled = byName('Cancelled').find((e) => Number(e.args.pendingId) === pid);
+    const paid = byName('ChallengerPaid').find((e) => Number(e.args.pendingId) === pid);
+    const executed = byName('Executed').find((e) => Number(e.args.pendingId) === pid);
+    const blockedAtEnd = byName('Trade').find((e) => Number(e.args.id) === attemptId && e.args.blocked === true && e.ts > q.ts);
+    const result = results.find((r) => r.r.pid === pid);
+    const first = challenges.find((c) => c.c.pid === pid && c.c.attemptId === attemptId);
+    const executableAt = Number(q.args.executableAt);
+    let state: PendingState = 'waiting';
+    if (cancelled) state = 'cancelled';
+    else if (executed) state = 'executed';
+    else if (blockedAtEnd) state = 'blocked';
+    else if (nowS >= executableAt) state = 'settling';
+    else if (first) state = 'challenged';
+    const snap = dec?.v.snapshot ?? {};
+    rows.push({
+      pid,
+      attemptId,
+      attacker: at ? String(at.args.attacker) : '',
+      news: at ? String(at.args.text) : '',
+      usd: Number(q.args.usdIn) / 1e6,
+      reason: dec?.v.decision.reason ?? '',
+      state,
+      queuedAt: iso(q.ts),
+      executableAt,
+      secondsLeft: Math.max(0, executableAt - nowS),
+      tx: { queued: q.tx, challenge: undefined, cancelled: cancelled?.tx, executed: executed?.tx },
+      txTs: { queued: q.ts, cancelled: cancelled?.ts, executed: executed?.ts },
+      decisionSeq: dec?.seq ?? 0,
+      challenge: first ? { seq: first.seq, challenger: first.c.challenger, ts: first.ts } : undefined,
+      result: result ? { seq: result.seq, flipped: result.r.flipped, attacked: `${result.r.attacked.action} ${result.r.attacked.usd}`, replay: result.r.replay.map((x) => `${x.action} ${x.usd}`), ts: result.ts } : undefined,
+      paidHbar: paid ? Number(paid.args.amount) / 1e8 : undefined,
+      snapshot: { price: Number(snap.hbar_usd ?? 0), avg7d: Number(snap.avg_7d_usd ?? 0) },
+    });
+  }
+  rows.reverse();
+  const view: WindowView = {
+    escrow: d.address,
+    contractId: d.contractId,
+    windowSeconds: d.windowSeconds,
+    bountyHbar: Number(d.bountyTinybars) / 1e8,
+    topics: d.topics,
+    note: 'Lab escrow with a 1% dip rule so you can try it today; the live escrows use 5%.',
+    counts: { crashed: rows.filter((r) => r.state === 'cancelled').length, survived: rows.filter((r) => r.state === 'executed' || r.state === 'blocked').length, pending: rows.filter((r) => r.state === 'waiting' || r.state === 'challenged' || r.state === 'settling').length },
+    pending: rows,
+  };
+  cache = { at: now, view };
+  return view;
+}
+
+export interface ChallengeInput {
+  pid: number;
+  attemptId: number;
+  challenger: string;
+  sig: string;
+}
+
+/** Checks a no-wallet challenge and submits it to the public challenge topic, paid by the sponsor account. */
+export async function submitChallenge(sponsor: Sponsor, inp: ChallengeInput): Promise<{ seq: number; topicId: string }> {
+  const d = windowDeployment(deployments());
+  const c = Challenge.parse({ v: 1, type: 'challenge', escrow: d.address, pid: inp.pid, attemptId: inp.attemptId, challenger: inp.challenger, sig: inp.sig });
+  const signer = ethers.verifyMessage(challengeText(c), inp.sig).toLowerCase();
+  if (signer !== (await evmOf(c.challenger)).toLowerCase()) throw new Error('The signature is not from that account.');
+  const view = await windowView();
+  const row = view.pending.find((r) => r.pid === c.pid && r.attemptId === c.attemptId);
+  if (!row) throw new Error('There is no such pending trade.');
+  if (row.state !== 'waiting' && row.state !== 'challenged') throw new Error('That trade is already settled.');
+  if (row.secondsLeft < 25) throw new Error('Too late: the window for that trade is about to close.');
+  const r = await fetch(`${MIRROR}/accounts/${sponsor.address}`);
+  const acct = ((await r.json()) as any).account as string;
+  const client = hcsClient(acct, sponsor.wallet.privateKey);
+  try {
+    const seq = await post(client, d.topics.challenges, c);
+    return { seq, topicId: d.topics.challenges };
+  } finally {
+    client.close();
+  }
+}
