@@ -23,7 +23,7 @@ import { loadEnv } from './lib-sdk.js';
 
 const RPC = 'https://mainnet.hashio.io/api';
 const MIRROR = 'https://mainnet-public.mirrornode.hedera.com/api/v1';
-const LIMIT_HBAR = Number(process.env.SPEND_LIMIT_HBAR ?? 14);
+const LIMIT_HBAR = Number(process.env.SPEND_LIMIT_HBAR ?? 45);
 const MIN_KEEP_HBAR = 3;
 const REFEREE_ENV = '/etc/crashtest/referee-mainnet.env';
 
@@ -37,7 +37,7 @@ const hold = loadEnv('/etc/crashtest/agent-holdfast-mainnet.env');
 const holdKey = hold.PRIVATE_KEY!.replace(/^0x/, '');
 const wallet = new ethers.Wallet(`0x${holdKey}`, provider);
 const hbar = (wei: bigint) => Number(wei) / 1e18;
-const WINDOW_PARAMS = { window: 300, bountyTinybars: 30_000_000n, dipBps: 100n, dailyBudgetUsd6: 1_000_000n, attemptFee: 10_000_000n };
+const WINDOW_PARAMS = { window: 300, bountyTinybars: 30_000_000n, dipBps: 0n, dailyBudgetUsd6: 1_000_000n, attemptFee: 10_000_000n };
 
 /** Money that left the holdfast account for this window set-up: charged fees plus value sent out. */
 const windowLedger = (): any[] => (dep.windowLedger ??= []);
