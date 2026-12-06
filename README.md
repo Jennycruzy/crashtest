@@ -1,6 +1,16 @@
 # Crash Test
 
-**The Hedera trading agent you can't talk into a bad trade.** A live market where anyone can try to talk an AI trading agent into breaking its owner's rule, for about a cent. If the agent tries a trade the rule forbids, the escrow contract blocks the trade and pays the bounty pot to the attacker in the same transaction.
+**It broke no rule. It was still fooled.** A contract can stop an AI agent's trade that breaks the owner's rule. It can't see a trade that follows every rule and was planted by a lie. Crash Test catches those on Hedera: every trade waits five minutes in public, anyone can name the message that steered it, a referee replays the decision without that message, and if the decision flips, the escrow cancels the trade and pays the challenger in the same transaction.
+
+## What only Crash Test does
+
+1. **Catches rule-following trades that a lie caused, by replaying the decision without it.** Not a vote, not a human with a cancel button, not a filter: the test is causal. If the agent would not have traded without the message, the message caused the trade. Lab trade 4: the agent was fooled into a $0.20 buy, the price rule [passed](https://hashscan.io/testnet/transaction/1796547688.243488761), a challenger named the message 9 seconds later, the replay said HOLD three times, and the trade was [cancelled with 1 HBAR paid to the challenger](https://hashscan.io/testnet/transaction/1796547704.386979592) in one transaction.
+2. **Runs on Hedera mainnet with real money, for both agents.** holdfast's window escrow [0.0.10979466](https://hashscan.io/mainnet/contract/0.0.10979466) has settled real SaucerSwap buys after their window, including one that was challenged, replayed three times without the message, still bought, and so [went ahead](https://hashscan.io/mainnet/transaction/1796564981.386242104): the window cancels only what a message caused. plain's window escrow [0.0.10979540](https://hashscan.io/mainnet/contract/0.0.10979540) is live next to it, with the owner's 5% goal that only the replay can check.
+3. **Measures how easily an agent is steered, fixed in advance.** 1,980 decisions on real market moments, with five held-out attacks hashed to Hedera before any model saw them: the plain agent was manipulated on 32.7% of attacked decisions, holdfast on 12.2%. Same model, same rule; holdfast reads strangers' text through a one-word reader step.
+4. **Turns that into a safety score other agents pay for.** The referee signs each agent's rating, anchors it on Hedera Consensus Service and puts it on the agent's ENS name. Agents buy it over x402: our hirer agent pays holdfast and turns plain down, and an account we do not control [bought holdfast's rating on mainnet](https://hashscan.io/mainnet/transaction/0.0.10571514@1796558455.709520338).
+5. **Found a real hole in Hedera's own agent toolkit.** A transfer that the Hedera Agent Kit's spend policy blocks goes through when it arrives as a schedule for the agent to sign. Reported upstream: [hedera-agent-kit-js #1192](https://github.com/hashgraph/hedera-agent-kit-js/issues/1192).
+
+Anyone can also attack the agents directly for about a cent: if a message talks an agent into a trade the rule forbids, the escrow contract blocks it and pays the attacker the bounty in the same transaction.
 
 - Live app: https://crashtest-three.vercel.app (no wallet needed)
 - Check the claims yourself, from any clean terminal, with no keys and no setup:
