@@ -84,6 +84,7 @@ Set `HEDERA_ACCOUNT_ID` and `HEDERA_PRIVATE_KEY` (an ECDSA key) for an account t
 - Mainnet check: [0.0.10571514@1796512533.835434690](https://hashscan.io/mainnet/transaction/0.0.10571514@1796512533.835434690), logged at HCS [0.0.10978465 sequence 15](https://hashscan.io/mainnet/topic/0.0.10978465)
 - Testnet check: [0.0.7162784@1796512401.812465311](https://hashscan.io/testnet/transaction/0.0.7162784@1796512401.812465311), logged at HCS [0.0.11746211 sequence 117](https://hashscan.io/testnet/topic/0.0.11746211)
 - Testnet signed rating read: [0.0.7162784@1796512405.822740734](https://hashscan.io/testnet/transaction/0.0.7162784@1796512405.822740734)
+- Mainnet signed rating bought by an account we do not control (0.0.10968738): [0.0.10571514@1796558455.709520338](https://hashscan.io/mainnet/transaction/0.0.10571514@1796558455.709520338). The Books page counts it as outside income.
 
 The [Books page](https://crashtest-three.vercel.app/books/holdfast) counts x402 payments from accounts we do not control as outside income and shows the model cost of each paid check as an expense; our own test payments are labelled ours and not counted.
 
