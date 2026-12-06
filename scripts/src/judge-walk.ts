@@ -48,7 +48,7 @@ check(!!link && link.includes('hashscan.io/testnet/transaction/0x'), 'HashScan t
 
 // the challenge window: attack the lab agent, watch the trade wait in public, crash it, see it cancelled and paid
 await page.goto(base, { waitUntil: 'networkidle' });
-await page.waitForSelector('text=Crash this trade: every trade waits in public before it settles.', { timeout: 60_000 }).then(
+await page.waitForSelector('text=Crash this trade. Every trade waits in public before it settles.', { timeout: 60_000 }).then(
   () => check(true, 'the window section sits on the home page'),
   () => check(false, 'the window section is missing'),
 );
@@ -67,15 +67,15 @@ for (const t of windowTexts) {
 }
 await page.screenshot({ path: `${out}/03-window-pending.png`, fullPage: true });
 check(await crashBtn.isVisible().catch(() => false), 'a pending trade appears with a countdown and a Crash this trade button');
-check((await page.innerText('#window')).includes('Agent\'s reason:') && (await page.innerText('#window')).includes('News it read:'), 'the pending trade shows the agent reason and the news it read');
+check((await page.innerText('#window')).includes('Agent\'s reason:') && (await page.innerText('#window')).toLowerCase().includes('news it read'), 'the pending trade shows the agent reason and the news it read');
 await crashBtn.click();
-await page.waitForSelector('#window .pill:text-is("crashed")', { timeout: 150_000 }).then(
+await page.waitForSelector('#window .trade >> nth=0 >> .stamp-mark:has-text("Crashed")', { timeout: 150_000 }).then(
   () => check(true, 'the trade was crashed: cancelled and the challenger paid'),
   () => check(false, 'the trade was not cancelled within 150 s'),
 );
 await page.screenshot({ path: `${out}/04-window-crashed.png`, fullPage: true });
 const wtext = await page.innerText('#window');
-check(/Replay without that message\./.test(wtext) && /HBAR to 0\.0\.\d+/.test(wtext), 'the timeline shows the replay result and the bounty paid to the challenger');
+check(/Replayed without it/i.test(wtext) && /HBAR to 0\.0\.\d+/.test(wtext), 'the timeline shows the replay result and the bounty paid to the challenger');
 const wl = await page.locator('#window a:has-text("HashScan")').first().getAttribute('href');
 check(!!wl && wl.includes('hashscan.io/testnet/transaction/'), 'the window timeline links to HashScan');
 check((await page.innerText('body')).includes('Crashed in the window') && (await page.innerText('body')).includes('Survived the window'), 'the plain agent card counts crashed and survived trades');
