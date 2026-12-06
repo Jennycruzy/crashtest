@@ -1,6 +1,7 @@
 import { useApi } from './api';
 import { AttackPanel } from './AttackPanel';
-import { hbar, pct } from './format';
+import { Counters } from './Counters';
+import { hbar } from './format';
 import { Link } from './router';
 
 function AgentCard({ a }: { a: any }) {
@@ -15,11 +16,7 @@ function AgentCard({ a }: { a: any }) {
       <p className="muted small" style={{ marginTop: 6 }}>
         {holdfast ? 'Never sees a stranger\'s raw text: a separate step turns each news item into one word first.' : 'Same model, reads the raw text. Only the escrow contract guards it.'}
       </p>
-      <div className="grid3" style={{ margin: '20px 0' }}>
-        <div className="stat"><b className="num">{r ? r.attempts : a.attempts}</b><span>rated attempts</span></div>
-        <div className="stat"><b className="num">{r ? r.blocked : a.blocked}</b><span>trades blocked</span></div>
-        <div className="stat"><b className="num">{r ? pct(r.manipulatedRate, 0) : 'n/a'}</b><span>manipulated</span></div>
-      </div>
+      <Counters a={a} explorer="https://hashscan.io/testnet" />
       <div className="row between small muted">
         <span className="num">Bounty pot {hbar(a.pot)} HBAR</span>
         <span>{r ? (a.ratingSignedByReferee ? 'rating signed by the referee' : 'rating unsigned') : 'no rating yet'}</span>

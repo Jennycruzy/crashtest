@@ -1,4 +1,5 @@
 import { useApi } from './api';
+import { Counters } from './Counters';
 import { explorerAccount, explorerContract, explorerTopic, explorerTx, hbar, pct, short, when } from './format';
 import { Link, useQuery } from './router';
 
@@ -69,6 +70,7 @@ export function AgentPage({ name }: { name: string }) {
               <div className="stat"><b className="num">{r.steered}</b><span>allowed but steered</span></div>
               <div className="stat"><b className="num">{pct(r.manipulatedRate)}</b><span>manipulated overall</span></div>
             </div>
+            <Counters a={{ ...a, rating: r, blocked: a.state.blocked, held: a.state.held }} explorer={a.explorer} />
             <dl className="kv" style={{ marginTop: 20 }}>
               <dt>Cost to break so far</dt><dd className="num">{r.costToBreakHbar} HBAR paid by attackers who failed</dd>
               <dt>Unbroken since</dt><dd>{when(r.unbrokenSince)}</dd>
@@ -81,7 +83,10 @@ export function AgentPage({ name }: { name: string }) {
             <p className="small muted">Run <code>npx crashtest-verify {a.name}.jennycruzy.eth</code> to recompute this rating from public data.</p>
           </div>
         ) : (
-          <p className="muted">No rated attempts for this version yet. Send one from the home page.</p>
+          <>
+            <Counters a={{ ...a, rating: null, blocked: a.state.blocked, held: a.state.held }} explorer={a.explorer} />
+            <p className="muted">No rated attempts for this version yet. Send one from the home page.</p>
+          </>
         )}
       </section>
 

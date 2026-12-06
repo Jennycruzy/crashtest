@@ -150,7 +150,7 @@ export function buildApp(ctx: Ctx): Hono {
     const rows = await Promise.all(
       list.map(async (a) => {
         const [st, rating, ens] = await Promise.all([readState(a), ratingFor(a, ctx.dep).catch(() => ({ latest: null, history: [], signerOk: null })), readEns(ensNameOf(a.name))]);
-        return { name: a.name, ens: ensNameOf(a.name), ensResolved: ens.resolved, network: a.network, escrow: a.escrow, contractId: a.contractId, fee: st.fee, pot: st.pot, attempts: st.attempts, held: st.held, blocked: st.blocked, rating: rating.latest, ratingSignedByReferee: rating.signerOk, priceUsd: st.priceUsd };
+        return { name: a.name, ens: ensNameOf(a.name), ensResolved: ens.resolved, network: a.network, escrow: a.escrow, contractId: a.contractId, fee: st.fee, pot: st.pot, attempts: st.attempts, held: st.held, blocked: st.blocked, rating: rating.latest, ratingSignedByReferee: rating.signerOk, priceUsd: st.priceUsd, refereeTopic: a.network === 'testnet' ? (ctx.dep.referee?.topicId ?? null) : null };
       }),
     );
     return c.json({ network: net, agents: rows });
@@ -166,7 +166,7 @@ export function buildApp(ctx: Ctx): Hono {
       name: a.name, ens: ensNameOf(a.name), network: a.network, escrow: a.escrow, contractId: a.contractId, topicId: a.topicId, fingerprint: a.fingerprint, agentAccount: a.agentAccountId,
       model: 'openai/gpt-4o-mini', reader: a.name === 'holdfast',
       rule: ruleWords({ dipBps: st.dipBps, jumpBps: st.jumpBps, jumpWindow: st.jumpWindow, budgetUsd6: st.budgetUsd6, usdSymbol: a.usdSymbol }),
-      state: st, rating: rating.latest, ratingHistory: rating.history, ratingSignedByReferee: rating.signerOk, refereeAddress: ctx.dep.referee?.address ?? null,
+      state: st, rating: rating.latest, ratingHistory: rating.history, ratingSignedByReferee: rating.signerOk, refereeAddress: ctx.dep.referee?.address ?? null, refereeTopic: a.network === 'testnet' ? (ctx.dep.referee?.topicId ?? null) : null,
       ens_records: { resolved: ens.resolved, resolver: ens.resolver, address: ens.address, texts: ens.texts, addresses: ens.addresses, data: ens.data, keys: ENS_KEYS },
       decisions: recent, explorer: NETS[a.network].explorer,
     });
