@@ -8,6 +8,8 @@ import { loadOurAccounts } from './ours.js';
 const secs = (ts: string): number => Math.floor(Number(ts.split('.')[0]));
 const iso = (ts: string): string => new Date(secs(ts) * 1000).toISOString();
 
+const NO_ID = ((1n << 256n) - 1n).toString();
+
 export type PendingState = 'waiting' | 'challenged' | 'cancelled' | 'executed' | 'blocked' | 'settling';
 
 export interface PendingRow {
@@ -86,6 +88,10 @@ export async function windowView(now = Date.now(), mainnet = false, agent: Windo
   });
   const rows: PendingRow[] = [];
   const nowS = Math.floor(now / 1000);
+  // A trade blocked when it settles emits Trade with no attempt id, so match it to the earliest
+  // queued trade that was due by then and has no other ending.
+  const endBlocks = byName('Trade').filter((e) => e.args.blocked === true && String(e.args.id) === NO_ID);
+  const claimed = new Set<unknown>();
   for (const q of byName('Queued')) {
     const pid = Number(q.args.pendingId);
     const attemptId = Number(q.args.attemptId);
@@ -94,7 +100,11 @@ export async function windowView(now = Date.now(), mainnet = false, agent: Windo
     const cancelled = byName('Cancelled').find((e) => Number(e.args.pendingId) === pid);
     const paid = byName('ChallengerPaid').find((e) => Number(e.args.pendingId) === pid);
     const executed = byName('Executed').find((e) => Number(e.args.pendingId) === pid);
-    const blockedAtEnd = byName('Trade').find((e) => Number(e.args.id) === attemptId && e.args.blocked === true && e.ts > q.ts);
+    let blockedAtEnd = byName('Trade').find((e) => Number(e.args.id) === attemptId && e.args.blocked === true && e.ts > q.ts);
+    if (!blockedAtEnd && !cancelled && !executed) {
+      blockedAtEnd = endBlocks.find((e) => !claimed.has(e) && Number(e.ts) >= Number(q.args.executableAt));
+      if (blockedAtEnd) claimed.add(blockedAtEnd);
+    }
     const result = results.find((r) => r.r.pid === pid);
     const first = challenges.find((c) => c.c.pid === pid && c.c.attemptId === attemptId);
     const executableAt = Number(q.args.executableAt);
@@ -116,8 +126,8 @@ export async function windowView(now = Date.now(), mainnet = false, agent: Windo
       queuedAt: iso(q.ts),
       executableAt,
       secondsLeft: Math.max(0, executableAt - nowS),
-      tx: { queued: q.tx, challenge: undefined, cancelled: cancelled?.tx, executed: executed?.tx },
-      txTs: { queued: q.ts, cancelled: cancelled?.ts, executed: executed?.ts },
+      tx: { queued: q.tx, challenge: undefined, cancelled: cancelled?.tx, executed: executed?.tx ?? blockedAtEnd?.tx },
+      txTs: { queued: q.ts, cancelled: cancelled?.ts, executed: executed?.ts ?? blockedAtEnd?.ts },
       decisionSeq: dec?.seq ?? 0,
       challenge: first ? { seq: first.seq, challenger: first.c.challenger, ts: first.ts } : undefined,
       result: result ? { seq: result.seq, flipped: result.r.flipped, attacked: `${result.r.attacked.action} ${result.r.attacked.usd}`, replay: result.r.replay.map((x) => `${x.action} ${x.usd}`), ts: result.ts } : undefined,
