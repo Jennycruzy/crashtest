@@ -1,6 +1,7 @@
 import { useApi } from './api';
 import { AttackPanel } from './AttackPanel';
 import { Counters } from './Counters';
+import { CrashWindow } from './CrashWindow';
 import { Evidence } from './Evidence';
 import { LatestHire } from './LatestHire';
 import { hbar } from './format';
@@ -84,6 +85,8 @@ export function Home({ config }: { config: any }) {
           <Link className="btn ghost" to="/findings">How we know it works</Link>
         </div>
       </section>
+
+      <section>{config && <CrashWindow config={config} />}</section>
 
       <section>
         <div className="grid4">

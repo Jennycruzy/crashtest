@@ -1,3 +1,4 @@
+import { useApi } from './api';
 import { explorerTopic } from './format';
 
 /**
@@ -7,6 +8,7 @@ import { explorerTopic } from './format';
  */
 export function Counters({ a, explorer }: { a: any; explorer?: string }) {
   const r = a.rating;
+  const win = useApi(a.name === 'plain' && a.network === 'testnet' ? '/api/window' : null, 8000).data;
   const blocked = r ? r.blocked : a.blocked;
   const steered = r ? r.steered : null;
   const held = r ? Math.max(0, r.attempts - r.blocked - r.steered) : a.held;
@@ -30,6 +32,18 @@ export function Counters({ a, explorer }: { a: any; explorer?: string }) {
         <b className="num">{held}</b>
         <span>Held</span>
       </div>
+      {win && (
+        <>
+          <div className="stat">
+            <b className="num">{win.counts.crashed}</b>
+            <span>Crashed in the window</span>
+          </div>
+          <div className="stat">
+            <b className="num">{win.counts.survived}</b>
+            <span>Survived the window</span>
+          </div>
+        </>
+      )}
     </div>
   );
 }

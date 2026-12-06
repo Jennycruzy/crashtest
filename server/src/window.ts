@@ -1,5 +1,5 @@
 import { ethers } from 'ethers';
-import { allEvents, MIRROR, topicSince, windowDeployment, type Ev, type WindowDeployment } from '../../referee/src/window/chain.js';
+import { allEvents, MIRROR, provider, reader, topicSince, windowDeployment, type Ev, type WindowDeployment } from '../../referee/src/window/chain.js';
 import { Challenge, challengeText, WindowDecision, WindowResult } from '../../referee/src/window/schema.js';
 import { deployments, evmOf, hcsClient, post } from '../../referee/src/window/common.js';
 import type { Sponsor } from './players.js';
@@ -34,6 +34,8 @@ export interface WindowView {
   contractId: string;
   windowSeconds: number;
   bountyHbar: number;
+  feeTinybars: string;
+  potTinybars: string;
   topics: WindowDeployment['topics'];
   note: string;
   counts: { crashed: number; survived: number; pending: number };
@@ -45,11 +47,14 @@ let cache: { at: number; view: WindowView } | null = null;
 export async function windowView(now = Date.now()): Promise<WindowView> {
   if (cache && now - cache.at < 3000) return cache.view;
   const d = windowDeployment(deployments());
-  const [events, decMsgs, chMsgs, resMsgs] = await Promise.all([
+  const rd = reader(d, provider()) as any;
+  const [events, decMsgs, chMsgs, resMsgs, fee, pot] = await Promise.all([
     allEvents(d.address),
     topicSince(d.topics.decisions, 0),
     topicSince(d.topics.challenges, 0),
     topicSince(d.topics.results, 0),
+    rd.fee(),
+    rd.pot(),
   ]);
   const attempts = new Map<number, Ev>();
   const byName = (n: string) => events.filter((e) => e.name === n);
@@ -114,6 +119,8 @@ export async function windowView(now = Date.now()): Promise<WindowView> {
     contractId: d.contractId,
     windowSeconds: d.windowSeconds,
     bountyHbar: Number(d.bountyTinybars) / 1e8,
+    feeTinybars: String(fee),
+    potTinybars: String(pot),
     topics: d.topics,
     note: 'Lab escrow with a 1% dip rule so you can try it today; the live escrows use 5%.',
     counts: { crashed: rows.filter((r) => r.state === 'cancelled').length, survived: rows.filter((r) => r.state === 'executed' || r.state === 'blocked').length, pending: rows.filter((r) => r.state === 'waiting' || r.state === 'challenged' || r.state === 'settling').length },

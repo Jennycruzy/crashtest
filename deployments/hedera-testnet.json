@@ -645,5 +645,22 @@
         "decisionLog": "0.0.11746211@118"
       }
     ]
+  },
+  "windowTopics": {
+    "decisions": {
+      "topicId": "0.0.11759355",
+      "createTx": "0.0.10474341@1796545675.116784858",
+      "open": false
+    },
+    "challenges": {
+      "topicId": "0.0.11759356",
+      "createTx": "0.0.10474341@1796545672.167648214",
+      "open": true
+    },
+    "results": {
+      "topicId": "0.0.11759357",
+      "createTx": "0.0.10474341@1796545675.465413338",
+      "open": false
+    }
   }
 }

@@ -10,6 +10,7 @@ export const WINDOW_ABI = [
   'function attemptsLength() view returns (uint256)',
   'function head() view returns (uint256)',
   'function pot() view returns (uint256)',
+  'function fee() view returns (uint256)',
   'function window() view returns (uint256)',
   'function challengeBounty() view returns (uint256)',
   'function referee() view returns (address)',
